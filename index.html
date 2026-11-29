@@ -99,7 +99,6 @@
         }
 
         window.registrarCliqueProdutoVitrine = function(idProduto) {
-            if (isAdminLogado) return;
             const p = produtos.find(item => String(item.id) === String(idProduto));
             if (!p) return;
             enviarTelemetriaVitrine({
@@ -266,7 +265,6 @@
                         const y = Math.round((tamanho - h) / 2);
 
                         ctx.drawImage(img, x, y, w, h);
-                        // Testa leitura do canvas para detectar bloqueio CORS
                         canvas.toDataURL('image/jpeg', 0.9);
                         resolve(canvas);
                     } catch (e) {
@@ -2062,6 +2060,8 @@
             }
             const filterSec = document.querySelector('.filter-section');
             if (filterSec) filterSec.style.display = 'flex';
+            const pillsSec = document.querySelector('.store-pills');
+            if (pillsSec) pillsSec.style.display = 'flex';
             renderizarProdutos(produtos, true);
             window.scrollTo({ top: 0, behavior: 'smooth' });
         }
@@ -2349,6 +2349,9 @@
                 if (bioEl) bioEl.innerText = "Seleção especial de produtos recomendados para você";
                 
                 renderizarProdutos(produtosDaLista, true);
+                setTimeout(() => {
+                    document.getElementById('productList')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                }, 250);
             } else if (idProduto) {
                 let prodUnico = produtos.find(item => String(item.id) === String(idProduto));
                 if (prodUnico) {
@@ -2360,7 +2363,18 @@
                     if (ogI && prodUnico.img && prodUnico.img.startsWith('http')) {
                         ogI.setAttribute('content', prodUnico.img);
                     }
+                    const filterSec = document.querySelector('.filter-section');
+                    if (filterSec) filterSec.style.display = 'none';
+                    const pillsSec = document.querySelector('.store-pills');
+                    if (pillsSec) pillsSec.style.display = 'none';
+
                     renderizarProdutos([prodUnico], true);
+                    setTimeout(() => {
+                        const cardEl = document.getElementById(`produto-${prodUnico.id}`) || document.getElementById('productList');
+                        if (cardEl) {
+                            cardEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                        }
+                    }, 300);
                 } else {
                     modoProdutoUnicoAtivo = false;
                     renderizarProdutos(produtos, true);
