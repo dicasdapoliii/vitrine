@@ -32,18 +32,18 @@
         const LINKS_PADRAO_CUPONS = {
             shopee: "https://s.shopee.com.br/8ANLneMzRi",
             meli_todos: "https://www.mercadolivre.com.br/cupons?matt_word=pepo8413118&matt_tool=46346758&forceInApp=true",
-            meli_black: "https://www.mercadolivre.com.br/black-friday?matt_word=pepo8413118&matt_tool=46346758&forceInApp=true#source=sbc-wpp-share",
+            meli_natal: "https://www.mercadolivre.com.br/natal?matt_word=pepo8413118&matt_tool=46346758&forceInApp=true#source=sbc-wpp-share",
             amazon: "https://link.amazon/B07XB6mZ1"
         };
 
         const LINKS_FIXOS_DISPARADOR = {
-            "MERCADO LIVRE": "https://www.mercadolivre.com.br/black-friday?matt_word=pepo8413118&matt_tool=46346758&forceInApp=true#source=sbc-wpp-share",
+            "MERCADO LIVRE": "https://www.mercadolivre.com.br/natal?matt_word=pepo8413118&matt_tool=46346758&forceInApp=true#source=sbc-wpp-share",
             "AMAZON": "https://link.amazon/B07XB6mZ1",
             "SHOPEE": "https://s.shopee.com.br/8ANLneMzRi",
             "MAGALU": "https://www.magazinevoce.com.br/magazineofertinhasdapoli/",
             "ALIEXPRESS": "",
             "TIKTOK SHOP": "",
-            "BLACK FRIDAY": "https://www.mercadolivre.com.br/black-friday?matt_word=pepo8413118&matt_tool=46346758&forceInApp=true#source=sbc-wpp-share"
+            "ESPECIAL NATAL": "https://www.mercadolivre.com.br/natal?matt_word=pepo8413118&matt_tool=46346758&forceInApp=true#source=sbc-wpp-share"
         };
 
         let produtos = [];
@@ -982,18 +982,18 @@
                 return;
             }
 
-            if (tipoModelo === "meli_black") {
+            if (tipoModelo === "meli_natal") {
                 desenharBaseTicketHorizontal(ctx, {
-                    corFundo: "#0D0D0D",
+                    corFundo: "#991B1B",
                     corCanhoto: "#FFE600",
-                    corCorpo: "#141414",
-                    corBordaTicket: "#FDD835",
-                    corLinhaTracejada: "#FDD835",
+                    corCorpo: "#14532D",
+                    corBordaTicket: "#FACC15",
+                    corLinhaTracejada: "#FACC15",
                     corBotao: "#FFE600",
                     corTextoBotao: "#111111",
                     textoBotao: "Resgatar"
                 });
-                desenharConfetesESacolinhasFundo(ctx, "#FDD835", "#FFB300");
+                desenharConfetesESacolinhasFundo(ctx, "#FACC15", "#FFFFFF");
                 desenharLogoMeliNoCanhoto(ctx, 148, 195, 0.95, true);
                 ctx.fillStyle = "#111111";
                 ctx.font = "900 22px Arial";
@@ -1001,16 +1001,18 @@
                 ctx.fillText("MERCADO", 148, 282);
                 ctx.fillText("LIVRE", 148, 308);
 
-                ctx.fillStyle = "#FDD835";
-                ctx.font = "bold 26px Arial";
-                ctx.fillText("Black Friday", centerMeioX, 142);
+                ctx.fillStyle = "#FDE047";
+                ctx.font = "bold 24px Arial";
+                ctx.fillText("Especial de Natal", centerMeioX, 142);
 
-                ctx.fillStyle = "#E6C15A";
+                ctx.fillStyle = "#FFFFFF";
                 ctx.font = "900 48px Arial";
                 ctx.fillText("CUPOM", centerMeioX, 198);
                 ctx.fillStyle = "#FFE600";
-                ctx.fillText("BLACK", centerMeioX, 252);
-                ctx.fillText("FRIDAY", centerMeioX, 304);
+                ctx.fillText("DE NATAL", centerMeioX, 254);
+                ctx.fillStyle = "#FEF08A";
+                ctx.font = "900 24px Arial";
+                ctx.fillText("MERCADO LIVRE", centerMeioX, 304);
                 return;
             }
 
@@ -1050,25 +1052,27 @@
                 return;
             }
 
-            if (tipoModelo === "amz_black") {
+            if (tipoModelo === "amz_natal") {
                 desenharBaseTicketHorizontal(ctx, {
                     corFundo: "#1C2836",
                     corCanhoto: "#1C2836",
                     corCorpo: "#FFFFFF",
-                    corBordaTicket: "#0B1017",
-                    corLinhaTracejada: "#555555",
+                    corBordaTicket: "#B71C1C",
+                    corLinhaTracejada: "#B71C1C",
                     corBotao: "#FF9900",
                     corTextoBotao: "#FFFFFF",
                     textoBotao: "Resgatar"
                 });
-                desenharConfetesESacolinhasFundo(ctx, "#FF9900", "#4FC3F7");
+                desenharConfetesESacolinhasFundo(ctx, "#D32F2F", "#2E7D32");
                 desenharLogoAmazonNoCanhoto(ctx, 148, 225);
 
                 ctx.textAlign = "center";
-                ctx.fillStyle = "#1C2836";
+                ctx.fillStyle = "#B71C1C";
+                ctx.font = "900 42px Arial";
+                ctx.fillText("ESPECIAL", centerMeioX, 160);
+                ctx.fillStyle = "#1B5E20";
                 ctx.font = "900 44px Arial";
-                ctx.fillText("BLACK", centerMeioX, 160);
-                ctx.fillText("DOS SONHOS", centerMeioX, 208);
+                ctx.fillText("DE NATAL", centerMeioX, 208);
                 ctx.fillStyle = "#FF9900";
                 ctx.font = "900 46px Arial";
                 ctx.fillText("AMAZON", centerMeioX, 258);
@@ -1241,7 +1245,7 @@
         // 8. CONTROLES DA CENTRAL MULTILOJAS DE CUPONS
         // =========================================================
         function garantirIdMeliNoLink(urlMeli) {
-            if (!urlMeli) return LINKS_PADRAO_CUPONS.meli_black;
+            if (!urlMeli) return LINKS_PADRAO_CUPONS.meli_natal;
             let u = urlMeli.trim();
             if (u.includes("mercadolivre.com.br") && !u.includes("matt_word=")) {
                 let partesHash = u.split("#");
@@ -1299,11 +1303,18 @@
                 }
                 carregarImagemSalvaCentral("shopee");
             } else if (loja === "meli") {
-                if (inputLink) inputLink.value = localStorage.getItem("link_cupom_meli") || LINKS_PADRAO_CUPONS.meli_black;
+                if (inputLink) {
+                    let salvoMeli = localStorage.getItem("link_cupom_meli") || "";
+                    if (!salvoMeli || salvoMeli.includes("/black-friday")) {
+                        salvoMeli = LINKS_PADRAO_CUPONS.meli_natal;
+                        localStorage.setItem("link_cupom_meli", salvoMeli);
+                    }
+                    inputLink.value = salvoMeli;
+                }
                 if (selectOpcao) {
                     selectOpcao.innerHTML = `
                         <option value="meli_amanha">⏳ Ação: Resgate Hoje p/ Usar a partir das 23h</option>
-                        <option value="meli_black">🖤 Cupom Black Friday Mercado Livre (c/ seu ID)</option>
+                        <option value="meli_natal">🎄 Cupom de Natal Mercado Livre (c/ seu ID)</option>
                         <option value="meli_todos">🎟️ Central de Todos os Cupons Mercado Livre (c/ seu ID)</option>
                         <option value="meli_duplo">🔥 Estratégia Dupla (1º Ativa Cookie + 2º Resgata Cupons)</option>
                     `;
@@ -1315,11 +1326,11 @@
                 if (inputLink) inputLink.value = localStorage.getItem("link_cupom_amazon") || LINKS_PADRAO_CUPONS.amazon;
                 if (selectOpcao) {
                     selectOpcao.innerHTML = `
-                        <option value="amz_black">📦 Black dos Sonhos Amazon: Ofertas Só no App!</option>
+                        <option value="amz_natal">🎄 Especial de Natal Amazon: Ofertas Só no App!</option>
                         <option value="amz_geral">🎟️ Central de Cupons Amazon</option>
                     `;
                 }
-                carregarImagemSalvaCentral("amz_black");
+                carregarImagemSalvaCentral("amz_natal");
             }
         }
 
@@ -1335,15 +1346,15 @@
                     if (boxConfigAmanhã) boxConfigAmanhã.style.display = "none";
                     carregarImagemSalvaCentral("meli_todos");
                 } else if (sel.value === "meli_amanha") {
-                    inputLink.value = LINKS_PADRAO_CUPONS.meli_black;
+                    inputLink.value = LINKS_PADRAO_CUPONS.meli_natal;
                     if (boxConfigAmanhã) boxConfigAmanhã.style.display = "flex";
                     carregarImagemSalvaCentral("meli_amanha");
-                } else if (sel.value === "meli_black") {
-                    inputLink.value = LINKS_PADRAO_CUPONS.meli_black;
+                } else if (sel.value === "meli_natal") {
+                    inputLink.value = LINKS_PADRAO_CUPONS.meli_natal;
                     if (boxConfigAmanhã) boxConfigAmanhã.style.display = "none";
-                    carregarImagemSalvaCentral("meli_black");
+                    carregarImagemSalvaCentral("meli_natal");
                 } else {
-                    inputLink.value = LINKS_PADRAO_CUPONS.meli_black;
+                    inputLink.value = LINKS_PADRAO_CUPONS.meli_natal;
                     if (boxConfigAmanhã) boxConfigAmanhã.style.display = "none";
                     carregarImagemSalvaCentral("meli_duplo");
                 }
@@ -1386,14 +1397,14 @@
             } else if (abaCupomAtiva === "meli") {
                 if (estilo === "meli_amanha") {
                     desenharArteTicketOficialPoli(ctx, "meli_amanha");
-                } else if (estilo === "meli_black") {
-                    desenharArteTicketOficialPoli(ctx, "meli_black");
+                } else if (estilo === "meli_natal") {
+                    desenharArteTicketOficialPoli(ctx, "meli_natal");
                 } else {
                     desenharArteTicketOficialPoli(ctx, "meli_padrao");
                 }
             } else if (abaCupomAtiva === "amazon") {
-                if (estilo === "amz_black") {
-                    desenharArteTicketOficialPoli(ctx, "amz_black");
+                if (estilo === "amz_natal") {
+                    desenharArteTicketOficialPoli(ctx, "amz_natal");
                 } else {
                     desenharArteTicketOficialPoli(ctx, "amz_padrao");
                 }
@@ -1478,7 +1489,7 @@
             }
 
             if (abaCupomAtiva === "meli") {
-                linkAtual = garantirIdMeliNoLink(linkAtual || LINKS_PADRAO_CUPONS.meli_black);
+                linkAtual = garantirIdMeliNoLink(linkAtual || LINKS_PADRAO_CUPONS.meli_natal);
 
                 if (estilo === "meli_amanha") {
                     const vDesc = (document.getElementById("valorCupomAmanhã")?.value || "R$ 40 OFF").trim();
@@ -1505,16 +1516,16 @@
                 } else if (estilo === "meli_duplo") {
                     let prodMeli = produtos.find(p => (p.desc || "").toUpperCase().includes("MERCADO LIVRE") && p.link);
                     let linkAtivadorCookie = prodMeli ? prodMeli.link : `https://www.mercadolivre.com.br/ofertas?${MEU_ID_MELI_PARAMS}`;
-                    return `🖤 *CUPONS EXCLUSIVOS BLACK FRIDAY MERCADO LIVRE!* 🎟️\n\n1️⃣ *PASSO 1 (Destravar Promoção no App):*\nToque neste link rápido para abrir o aplicativo:\n${linkAtivadorCookie}\n\n2️⃣ *PASSO 2 (Resgate os cupons disponíveis clicando no link abaixo):*\n${linkAtual}\n\n⚡ *Corre que são cupons relâmpago e esgotam rápido!*`;
+                    return `🎄 *CUPONS EXCLUSIVOS DE NATAL MERCADO LIVRE!* 🎟️\n\n1️⃣ *PASSO 1 (Destravar Promoção no App):*\nToque neste link rápido para abrir o aplicativo:\n${linkAtivadorCookie}\n\n2️⃣ *PASSO 2 (Resgate os cupons disponíveis clicando no link abaixo):*\n${linkAtual}\n\n⚡ *Corre que são cupons relâmpago e esgotam rápido!*`;
                 }
-                return `🖤 *BLACK FRIDAY MERCADO LIVRE: CUPONS LIBERADOS!* 🎟️\n` + formatarBlocoCentralCuponsSemCodigo(linkAtual);
+                return `🎄 *NATAL MERCADO LIVRE: CUPONS LIBERADOS!* 🎟️\n` + formatarBlocoCentralCuponsSemCodigo(linkAtual);
             }
 
             if (abaCupomAtiva === "amazon") {
                 linkAtual = linkAtual || LINKS_PADRAO_CUPONS.amazon;
                 let cabecalhoAmz = (estilo === "amz_geral")
                     ? `📦 *CENTRAL DE CUPONS AMAZON LIBERADA!* 🎟️\n`
-                    : `🧡 *BLACK DOS SONHOS AMAZON: CUPONS NO APP!* 🎟️\n`;
+                    : `🎄 *ESPECIAL DE NATAL AMAZON: CUPONS NO APP!* 🎟️\n`;
                 return cabecalhoAmz + formatarBlocoCentralCuponsSemCodigo(linkAtual);
             }
 
@@ -1601,7 +1612,7 @@
         // =========================================================
         function obterLinkFixoDaPlataforma(plat) {
             const salvo = localStorage.getItem(`link_fixo_disparador_${plat}`);
-            if (salvo !== null && salvo !== "") return salvo;
+            if (salvo !== null && salvo !== "" && !salvo.includes("/black-friday")) return salvo;
             return LINKS_FIXOS_DISPARADOR[plat] || "";
         }
 
@@ -1672,8 +1683,8 @@
                 desenharArteTicketOficialPoli(ctx, "aliexpress_disparador");
             } else if (plat === "TIKTOK SHOP") {
                 desenharArteTicketOficialPoli(ctx, "tiktok_disparador");
-            } else if (plat === "BLACK FRIDAY") {
-                desenharArteTicketOficialPoli(ctx, "meli_black");
+            } else if (plat === "ESPECIAL NATAL") {
+                desenharArteTicketOficialPoli(ctx, "meli_natal");
             } else {
                 desenharArteTicketOficialPoli(ctx, "magalu_disparador");
             }
@@ -3348,7 +3359,7 @@
                     <option value="MAGALU">💙 Magalu (Link & Ticket Fixo)</option>
                     <option value="ALIEXPRESS">❤️ AliExpress (Ticket Fixo)</option>
                     <option value="TIKTOK SHOP">🎵 TikTok Shop (Ticket Fixo)</option>
-                    <option value="BLACK FRIDAY">🖤 Especial Black Friday</option>
+                    <option value="ESPECIAL NATAL">🎄 Especial de Natal</option>
                 </select>
 
                 <!-- Prévia Automática do Ticket Fixo da Plataforma Selecionada -->
@@ -3358,7 +3369,7 @@
 
                 <!-- Coluna do Nome do Cupom + Botão Colar + Apagar -->
                 <div class="input-with-paste">
-                    <input type="text" id="acaoLivreCupom" placeholder="🎟️ Nome do(s) Cupom(ns) (ex: AFILIADO20, BLACK50)" style="font-size: 12px; padding: 8px; background: #fffde7; font-weight: bold; border-color: #fbc02d;">
+                    <input type="text" id="acaoLivreCupom" placeholder="🎟️ Nome do(s) Cupom(ns) (ex: AFILIADO20, NATAL30)" style="font-size: 12px; padding: 8px; background: #fffde7; font-weight: bold; border-color: #fbc02d;">
                     <button type="button" class="btn-paste" onclick="colarCampo('acaoLivreCupom')" style="padding: 8px 10px;">📋 Colar</button>
                     <button type="button" class="btn-clear" onclick="limparCampo('acaoLivreCupom')" style="padding: 8px 10px;" title="Apagar">✖</button>
                 </div>
