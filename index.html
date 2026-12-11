@@ -29,22 +29,36 @@
         const ADMIN_AUTH_KEY = "dicasdapoli_admin_auth_expira";
         const ADMIN_DIAS_SESSAO = 30;
 
+        const LINK_AMAZON_ATUAL = "https://link.amazon/A0c8Fj2tA";
+
         const LINKS_PADRAO_CUPONS = {
             shopee: "https://s.shopee.com.br/8ANLneMzRi",
             meli_todos: "https://www.mercadolivre.com.br/cupons?matt_word=pepo8413118&matt_tool=46346758&forceInApp=true",
             meli_black: "https://www.mercadolivre.com.br/black-friday?matt_word=pepo8413118&matt_tool=46346758&forceInApp=true#source=sbc-wpp-share",
-            amazon: "https://link.amazon/B07XB6mZ1"
+            amazon: LINK_AMAZON_ATUAL
         };
 
         const LINKS_FIXOS_DISPARADOR = {
             "MERCADO LIVRE": "https://www.mercadolivre.com.br/cupons?matt_word=pepo8413118&matt_tool=46346758&forceInApp=true",
-            "AMAZON": "https://link.amazon/B07XB6mZ1",
+            "AMAZON": LINK_AMAZON_ATUAL,
             "SHOPEE": "https://s.shopee.com.br/8ANLneMzRi",
             "MAGALU": "https://www.magazinevoce.com.br/magazineofertinhasdapoli/",
             "ALIEXPRESS": "",
             "TIKTOK SHOP": "",
             "BLACK FRIDAY": "https://www.mercadolivre.com.br/black-friday?matt_word=pepo8413118&matt_tool=46346758&forceInApp=true#source=sbc-wpp-share"
         };
+
+        // Migra automaticamente qualquer link antigo corrompido da Amazon salvo no navegador
+        function migrarLinkAntigoAmazon() {
+            try {
+                ["link_cupom_amazon", "link_fixo_disparador_AMAZON", "link_fixo_aba_cupom_AMAZON"].forEach(chave => {
+                    const val = localStorage.getItem(chave) || "";
+                    if (val.includes("B07XB6mZ1")) {
+                        localStorage.setItem(chave, LINK_AMAZON_ATUAL);
+                    }
+                });
+            } catch (e) {}
+        }
 
         let produtos = [];
         let cuponsVitrine = [];
@@ -62,7 +76,7 @@
 
         let isAdminLogado = false;
         let produtosSelecionadosSacola = [];
-        let abaPrincipalAtiva = "promocoes"; // 'promocoes' ou 'cupons'
+        let abaPrincipalAtiva = "promocoes";
         let abaCupomAtiva = "meli";
         let imagemCustomCupomElement = null;
         let imagemAcaoLivreCustomElement = null;
@@ -137,6 +151,7 @@
                 preencherProximoNumeroAutomatico();
                 selecionarAbaCentralCupons("meli");
                 aoMudarPlataformaDisparador();
+                aoMudarLojaNovoCupom();
                 renderizarListaCuponsAdmin();
                 if (rolarAtePainel && painel) {
                     painel.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -176,6 +191,7 @@
         // 2. CARREGAMENTO RÁPIDO E GRAVAÇÃO NA NUVEM
         // ==========================================
         async function carregarDadosDaNuvem() {
+            migrarLinkAntigoAmazon();
             isAdminLogado = verificarSessaoAdminSalva();
 
             const container = document.getElementById('productList');
@@ -278,15 +294,42 @@
             renderizarAbaCupons();
         }
 
-        function obterLinkAtivarCupom(loja, linkCustom) {
-            if (linkCustom && linkCustom.startsWith("http")) {
-                return loja === "MERCADO LIVRE" ? garantirIdMeliNoLink(linkCustom) : linkCustom;
-            }
+        function obterLinkPadraoAbaCupom(loja) {
+            const salvo = localStorage.getItem(`link_fixo_aba_cupom_${loja}`);
+            if (salvo && salvo.startsWith("http") && !salvo.includes("B07XB6mZ1")) return salvo;
             if (loja === "MERCADO LIVRE") return LINKS_PADRAO_CUPONS.meli_todos;
             if (loja === "SHOPEE") return LINKS_PADRAO_CUPONS.shopee;
-            if (loja === "AMAZON") return LINKS_PADRAO_CUPONS.amazon;
+            if (loja === "AMAZON") return LINK_AMAZON_ATUAL;
             if (loja === "MAGALU") return LINKS_FIXOS_DISPARADOR["MAGALU"];
             return LINKS_PADRAO_CUPONS.meli_todos;
+        }
+
+        function aoMudarLojaNovoCupom() {
+            const loja = document.getElementById('novoCupomLoja')?.value || "MERCADO LIVRE";
+            const inputLink = document.getElementById('novoCupomLink');
+            if (inputLink) {
+                inputLink.value = obterLinkPadraoAbaCupom(loja);
+            }
+        }
+
+        function salvarLinkPadraoNovoCupom() {
+            const loja = document.getElementById('novoCupomLoja')?.value || "MERCADO LIVRE";
+            const inputLink = document.getElementById('novoCupomLink');
+            if (!inputLink) return;
+            let val = inputLink.value.trim();
+            if (loja === "MERCADO LIVRE" && val.includes("mercadolivre.com.br")) {
+                val = garantirIdMeliNoLink(val);
+                inputLink.value = val;
+            }
+            localStorage.setItem(`link_fixo_aba_cupom_${loja}`, val);
+            alert(`✅ Link padrão de ${loja} salvo para a aba Cupons!`);
+        }
+
+        function obterLinkAtivarCupom(loja, linkCustom) {
+            if (linkCustom && linkCustom.startsWith("http") && !linkCustom.includes("B07XB6mZ1")) {
+                return loja === "MERCADO LIVRE" ? garantirIdMeliNoLink(linkCustom) : linkCustom;
+            }
+            return obterLinkPadraoAbaCupom(loja);
         }
 
         function renderizarAbaCupons() {
@@ -360,7 +403,7 @@
             const codigo = (document.getElementById('novoCupomCodigo').value || "").trim().toUpperCase();
             const titulo = (document.getElementById('novoCupomTitulo').value || "").trim();
             const regra = (document.getElementById('novoCupomRegra').value || "").trim();
-            const link = (document.getElementById('novoCupomLink').value || "").trim();
+            const link = (document.getElementById('novoCupomLink').value || "").trim() || obterLinkPadraoAbaCupom(loja);
 
             if (!codigo) {
                 alert("Digite o código do cupom!");
@@ -380,7 +423,7 @@
             document.getElementById('novoCupomCodigo').value = "";
             document.getElementById('novoCupomTitulo').value = "";
             document.getElementById('novoCupomRegra').value = "";
-            document.getElementById('novoCupomLink').value = "";
+            aoMudarLojaNovoCupom();
 
             renderizarAbaCupons();
             renderizarListaCuponsAdmin();
@@ -411,7 +454,7 @@
         }
 
         // ==========================================
-        // 4. AUTOMAÇÃO DE NÚMERO, PUXAR LINK, COLAR E APAGAR CAMPOS
+        // 4. AUTOMAÇÃO DE NÚMERO, PUXAR LINK AUTOMÁTICO, COLAR E APAGAR
         // ==========================================
         function obterMaiorNumeroSequencialReal() {
             if (!produtos || produtos.length === 0) return 0;
@@ -469,13 +512,19 @@
         async function colarCampo(idInput) {
             try {
                 const texto = await navigator.clipboard.readText();
+                const limpo = texto.trim();
                 const el = document.getElementById(idInput);
                 if (el) {
-                    el.value = texto.trim();
-                    if (idInput === 'newLink') autoDetectarPlataforma(texto.trim());
-                    if (idInput === 'newImg') mostrarPreviaImagem(texto.trim());
+                    el.value = limpo;
+                    if (idInput === 'newLink') {
+                        autoDetectarPlataforma(limpo);
+                        if (limpo.startsWith('http')) {
+                            puxarDadosDoLinkVitrine();
+                        }
+                    }
+                    if (idInput === 'newImg') mostrarPreviaImagem(limpo);
                     if (idInput === 'acaoLivreImgUrl') {
-                        imagemAcaoLivreUrlExterna = texto.trim();
+                        imagemAcaoLivreUrlExterna = limpo;
                         imagemAcaoLivreCustomElement = null;
                         atualizarPreviaBannerDisparador();
                     }
@@ -483,6 +532,16 @@
             } catch (err) {
                 alert("Permita o acesso à área de transferência no navegador ou cole manualmente.");
             }
+        }
+
+        function aoColarManualNoLink() {
+            setTimeout(() => {
+                const val = (document.getElementById('newLink')?.value || '').trim();
+                if (val.startsWith('http')) {
+                    autoDetectarPlataforma(val);
+                    puxarDadosDoLinkVitrine();
+                }
+            }, 120);
         }
 
         function limparCampo(idInput) {
@@ -498,6 +557,9 @@
                 if (idInput === 'newLink') {
                     const msg = document.getElementById('msgExtratorVitrine');
                     if (msg) msg.innerText = '';
+                }
+                if (idInput === 'newQtdParcelas') {
+                    atualizarPreviaPrecoAdmin();
                 }
                 if (idInput === 'acaoLivreImgUrl') {
                     imagemAcaoLivreUrlExterna = "";
@@ -550,7 +612,7 @@
                             platSelect.value = platUp;
                         }
                     }
-                    if (dados.titulo && !document.getElementById('newTitle').value.trim()) {
+                    if (dados.titulo) {
                         document.getElementById('newTitle').value = dados.titulo;
                     }
                     if (dados.imagem) {
@@ -1050,7 +1112,9 @@
                 carregarImagemSalvaCentral("meli_amanha");
             } else if (loja === "amazon") {
                 if (boxConfigAmanhã) boxConfigAmanhã.style.display = "none";
-                if (inputLink) inputLink.value = localStorage.getItem("link_cupom_amazon") || LINKS_PADRAO_CUPONS.amazon;
+                let linkAmz = localStorage.getItem("link_cupom_amazon") || LINK_AMAZON_ATUAL;
+                if (linkAmz.includes("B07XB6mZ1")) linkAmz = LINK_AMAZON_ATUAL;
+                if (inputLink) inputLink.value = linkAmz;
                 if (selectOpcao) {
                     selectOpcao.innerHTML = `
                         <option value="amz_black">📦 Black dos Sonhos Amazon: Ofertas Só no App!</option>
@@ -1182,7 +1246,7 @@
                 }
                 return `🖤 *BLACK FRIDAY MERCADO LIVRE: CUPONS LIBERADOS!* 🎟️\n` + formatarBlocoCentralCuponsSemCodigo(linkAtual);
             }
-            linkAtual = linkAtual || LINKS_PADRAO_CUPONS.amazon;
+            linkAtual = (!linkAtual || linkAtual.includes("B07XB6mZ1")) ? LINK_AMAZON_ATUAL : linkAtual;
             let cabAmz = (estilo === "amz_geral") ? `📦 *CENTRAL DE CUPONS AMAZON LIBERADA!* 🎟️\n` : `🧡 *BLACK DOS SONHOS AMAZON: CUPONS NO APP!* 🎟️\n`;
             return cabAmz + formatarBlocoCentralCuponsSemCodigo(linkAtual);
         }
@@ -1224,7 +1288,7 @@
 
         function obterLinkFixoDaPlataforma(plat) {
             const salvo = localStorage.getItem(`link_fixo_disparador_${plat}`);
-            if (salvo !== null && salvo !== "") return salvo;
+            if (salvo !== null && salvo !== "" && !salvo.includes("B07XB6mZ1")) return salvo;
             return LINKS_FIXOS_DISPARADOR[plat] || "";
         }
 
@@ -1430,7 +1494,7 @@
             if (relampagos.length === 0) { boxCarrossel.style.display = "none"; return; }
 
             trilho.innerHTML = relampagos.map(p => {
-                let precoCurto = p.precoPix ? `R$ ${formatarMoedaLimpa(p.precoPix)}` : (p.precoFinal ? p.precoFinal.slice(0, 22) : "Ver oferta");
+                let precoCurto = p.precoPix ? `R$ ${formatarMoedaLimpa(p.precoPix)}` : (p.precoFinal ? p.precoFinal.slice(0, 22) : "Confira");
                 return `
                     <div class="relampago-card">
                         <img src="${p.img}" alt="${p.title}" loading="lazy" decoding="async">
@@ -1488,7 +1552,7 @@
 
                 let precoDestaque = p.precoPix
                     ? `R$ ${formatarMoedaLimpa(p.precoPix)}`
-                    : (p.precoParcelado ? `R$ ${formatarMoedaLimpa(p.precoParcelado)}` : (p.precoFinal || "Ver oferta"));
+                    : (p.precoParcelado ? `R$ ${formatarMoedaLimpa(p.precoParcelado)}` : (p.precoFinal || "Confira na loja"));
 
                 let subPreco = "";
                 if (p.precoPix && p.precoParcelado) {
@@ -1501,6 +1565,10 @@
 
                 let precoAntigoHtml = p.precoAntigo
                     ? `<div class="card-old-price">R$ ${formatarMoedaLimpa(p.precoAntigo)}</div>`
+                    : "";
+
+                let tagPrecoComCupom = p.cupom
+                    ? `<span class="badge-preco-cupom">preço c/ cupom</span>`
                     : "";
 
                 let cupomHtml = "";
@@ -1552,7 +1620,10 @@
                             <a href="${p.link}" target="_blank" class="grid-card-title">${p.title}</a>
                             <div class="grid-card-prices">
                                 ${precoAntigoHtml}
-                                <div class="card-main-price">${precoDestaque}</div>
+                                <div class="card-price-row">
+                                    <span class="card-main-price">${precoDestaque}</span>
+                                    ${tagPrecoComCupom}
+                                </div>
                                 ${subPreco ? `<div class="card-sub-price">${subPreco}</div>` : ""}
                             </div>
                             ${cupomHtml}
@@ -2075,7 +2146,7 @@
         .btn-whatsapp-grupo { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; padding: 12px 16px; border-radius: 12px; background: linear-gradient(90deg, #25D366 0%, #128C7E 100%); color: #ffffff !important; font-weight: 700; font-size: 14px; text-decoration: none; box-shadow: 0 5px 14px rgba(37,211,102,0.3); margin-bottom: 12px; }
         .btn-shopee { width: 100%; background: linear-gradient(90deg, #ff5722 0%, #f4511e 100%); color: white; border: none; padding: 12px; border-radius: 12px; font-weight: bold; font-size: 14px; cursor: pointer; margin-bottom: 8px; text-align: center; text-decoration: none; display: block; }
 
-        /* ABAS PRINCIPAIS ESTILO PROMOZONE (PROMOÇÕES x CUPONS) */
+        /* ABAS PRINCIPAIS (PROMOÇÕES x CUPONS) */
         .main-tabs { display: flex; width: 100%; background: #f3e8ff; padding: 4px; border-radius: 14px; gap: 4px; margin-bottom: 12px; }
         .main-tab-btn { flex: 1; border: none; background: transparent; color: #6b21a8; font-weight: 800; font-size: 14px; padding: 10px 8px; border-radius: 11px; cursor: pointer; transition: all 0.2s; }
         .main-tab-btn.active { background: linear-gradient(90deg, #7b2cbf 0%, #c471ed 100%); color: #ffffff; box-shadow: 0 3px 10px rgba(123, 44, 191, 0.3); }
@@ -2099,7 +2170,7 @@
         .filter-row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
         select, input { width: 100%; padding: 9px 10px; border: 1px solid #ddd; border-radius: 10px; font-size: 13px; outline: none; background: #fff; }
 
-        /* GRADE 2 COLUNAS DE PRODUTOS (ESTILO PROMOZONE) */
+        /* GRADE 2 COLUNAS DE PRODUTOS */
         .product-list { width: 100%; margin-top: 14px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
         .product-list.single-mode { grid-template-columns: 1fr; }
 
@@ -2122,7 +2193,9 @@
         .grid-card-title { font-size: 12px; font-weight: 700; color: #1f2937; text-decoration: none; line-height: 1.3; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; min-height: 31px; }
         .grid-card-prices { margin-top: auto; }
         .card-old-price { font-size: 11px; color: #9ca3af; text-decoration: line-through; }
+        .card-price-row { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px; }
         .card-main-price { font-size: 16px; font-weight: 900; color: #15803d; line-height: 1.15; }
+        .badge-preco-cupom { font-size: 9px; font-weight: 800; color: #6b21a8; background: #f3e8ff; border: 1px solid #d8b4fe; padding: 1px 5px; border-radius: 4px; white-space: nowrap; }
         .card-sub-price { font-size: 10px; color: #4b5563; line-height: 1.2; margin-top: 1px; }
 
         .card-coupon-bar { width: 100%; background: #f3e8ff; color: #6b21a8; border: 1px dashed #a855f7; border-radius: 7px; padding: 4px 6px; font-size: 10px; cursor: pointer; display: flex; justify-content: space-between; align-items: center; gap: 4px; }
@@ -2134,7 +2207,7 @@
         .card-admin-grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 3px; margin-top: 4px; }
         .btn-adm-mini { border: none; color: #fff; border-radius: 5px; padding: 5px 2px; font-size: 10px; font-weight: bold; cursor: pointer; }
 
-        /* ABA DE CUPONS (ESTILO PROMOZONE) */
+        /* ABA DE CUPONS */
         #secaoCupons { display: none; width: 100%; }
         .promo-coupon-card { background: #ffffff; border: 1.5px dashed #c084fc; border-radius: 14px; padding: 12px; margin-bottom: 10px; box-shadow: 0 2px 8px rgba(123,44,191,0.07); }
         .promo-coupon-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
@@ -2148,12 +2221,18 @@
         /* ADMIN PANEL */
         .admin-label { display: block; font-size: 12px; font-weight: bold; color: #4a5568; margin-bottom: 4px; margin-top: 8px; }
         .input-with-paste { display: flex; gap: 5px; align-items: center; margin-bottom: 6px; }
-        .input-with-paste input { flex: 1; margin-bottom: 0 !important; }
+        .input-with-paste input { flex: 1; margin-bottom: 0 !important; min-width: 0; }
         .btn-paste { background-color: #6f42c1; color: #fff; border: none; border-radius: 8px; padding: 9px 10px; font-size: 12px; font-weight: bold; cursor: pointer; white-space: nowrap; flex-shrink: 0; }
         .btn-magic-vitrine { background: linear-gradient(90deg, #ff6b6b 0%, #f06595 100%); color: #fff; border: none; border-radius: 8px; padding: 9px 10px; font-size: 12px; font-weight: bold; cursor: pointer; flex-shrink: 0; }
         .btn-clear { background-color: #ef5350; color: #fff; border: none; border-radius: 8px; padding: 9px 10px; font-size: 12px; font-weight: bold; cursor: pointer; flex-shrink: 0; }
-        .grid-2cols { display: flex; gap: 6px; margin-bottom: 6px; }
-        .grid-2cols > div { flex: 1; }
+        .btn-save-mini { background-color: #2e7d32; color: #fff; border: none; border-radius: 8px; padding: 9px 10px; font-size: 12px; font-weight: bold; cursor: pointer; flex-shrink: 0; }
+
+        .grid-2cols { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 6px; }
+        .parcelas-row { display: flex; gap: 6px; align-items: center; margin-bottom: 6px; }
+        .parcelas-input-wrap { display: flex; gap: 4px; align-items: center; width: 132px; flex-shrink: 0; }
+        .parcelas-input-wrap input { width: 100%; min-width: 0; text-align: center; font-weight: bold; }
+        .parcelas-select-wrap { flex: 1; min-width: 0; }
+
         .upload-box { background: #f3f0ff; border: 1px dashed #6f42c1; border-radius: 8px; padding: 8px; margin-bottom: 8px; text-align: center; }
         #btnCompartilharCategoria { display: none; width: 100%; background-color: #1976d2; color: white; border: none; padding: 10px; border-radius: 8px; font-weight: bold; font-size: 13px; cursor: pointer; }
         .admin-link { margin-top: 26px; font-size: 12px; color: #aaa; text-decoration: none; cursor: pointer; display: block; text-align: center; padding-bottom: 16px; }
@@ -2286,19 +2365,40 @@
 
             <!-- GERENCIADOR DA ABA DE CUPONS DA VITRINE -->
             <div style="background: #faf5ff; padding: 12px; border-radius: 10px; margin-bottom: 14px; border: 2px solid #c084fc;">
-                <h4 style="font-size: 13px; color: #6b21a8; margin-bottom: 6px;">🎟️ Cadastrar Cupom na Aba "Cupons" da Vitrine</h4>
-                <div class="grid-2cols">
-                    <select id="novoCupomLoja" style="font-size: 12px;">
-                        <option value="MERCADO LIVRE">💛 Mercado Livre</option>
-                        <option value="SHOPEE">🧡 Shopee</option>
-                        <option value="AMAZON">📦 Amazon</option>
-                        <option value="MAGALU">💙 Magalu</option>
-                    </select>
-                    <input type="text" id="novoCupomCodigo" placeholder="Código (ex: MELI20)" style="font-size: 12px; font-weight: bold;">
+                <h4 style="font-size: 13px; color: #6b21a8; margin-bottom: 8px;">🎟️ Cadastrar Cupom na Aba "Cupons" da Vitrine</h4>
+                
+                <select id="novoCupomLoja" onchange="aoMudarLojaNovoCupom()" style="font-size: 12px; font-weight: bold; margin-bottom: 6px; border: 1.5px solid #c084fc;">
+                    <option value="MERCADO LIVRE">💛 Mercado Livre</option>
+                    <option value="AMAZON">📦 Amazon</option>
+                    <option value="SHOPEE">🧡 Shopee</option>
+                    <option value="MAGALU">💙 Magalu</option>
+                </select>
+
+                <div class="input-with-paste">
+                    <input type="text" id="novoCupomCodigo" placeholder="Código (ex: MELI20)" style="font-size: 12px; font-weight: bold; background: #fffde7;">
+                    <button type="button" class="btn-paste" onclick="colarCampo('novoCupomCodigo')">📋</button>
+                    <button type="button" class="btn-clear" onclick="limparCampo('novoCupomCodigo')">✖</button>
                 </div>
-                <input type="text" id="novoCupomTitulo" placeholder="Título (ex: 20% OFF em todo o site)" style="font-size: 12px; margin-bottom: 6px;">
-                <input type="text" id="novoCupomRegra" placeholder="Regra opcional (ex: Acima de R$ 199)" style="font-size: 12px; margin-bottom: 6px;">
-                <input type="text" id="novoCupomLink" placeholder="Link opcional (se vazio, usa seu link padrão da loja)" style="font-size: 11px; margin-bottom: 8px;">
+
+                <div class="input-with-paste">
+                    <input type="text" id="novoCupomTitulo" placeholder="Título (ex: 20% OFF em todo o site)" style="font-size: 12px;">
+                    <button type="button" class="btn-paste" onclick="colarCampo('novoCupomTitulo')">📋</button>
+                    <button type="button" class="btn-clear" onclick="limparCampo('novoCupomTitulo')">✖</button>
+                </div>
+
+                <div class="input-with-paste">
+                    <input type="text" id="novoCupomRegra" placeholder="Regra opcional (ex: Acima de R$ 199)" style="font-size: 12px;">
+                    <button type="button" class="btn-paste" onclick="colarCampo('novoCupomRegra')">📋</button>
+                    <button type="button" class="btn-clear" onclick="limparCampo('novoCupomRegra')">✖</button>
+                </div>
+
+                <div class="input-with-paste">
+                    <input type="text" id="novoCupomLink" placeholder="Link padrão da loja (ativa cookie)" style="font-size: 11px;">
+                    <button type="button" class="btn-paste" onclick="colarCampo('novoCupomLink')">📋</button>
+                    <button type="button" class="btn-clear" onclick="limparCampo('novoCupomLink')">✖</button>
+                    <button type="button" class="btn-save-mini" onclick="salvarLinkPadraoNovoCupom()" title="Salvar como link padrão desta loja">💾</button>
+                </div>
+
                 <button type="button" onclick="adicionarCupomVitrine()" style="width:100%; background:#7b2cbf; color:#fff; border:none; padding:9px; border-radius:8px; font-weight:bold; font-size:12px; cursor:pointer; margin-bottom:8px;">➕ Publicar Cupom na Aba Cupons</button>
                 <div id="listaCuponsAdmin" style="display:flex; flex-direction:column; gap:4px; max-height:110px; overflow-y:auto;"></div>
             </div>
@@ -2337,7 +2437,7 @@
                     <input type="text" id="linkEditavelCupomAtual" style="font-size: 11px; padding: 8px;">
                     <button type="button" class="btn-paste" onclick="colarCampo('linkEditavelCupomAtual')" style="padding: 8px;">📋</button>
                     <button type="button" class="btn-clear" onclick="limparCampo('linkEditavelCupomAtual')" style="padding: 8px;">✖</button>
-                    <button type="button" onclick="salvarLinkEditadoCupom()" style="background: #2e7d32; color: #fff; border: none; border-radius: 8px; padding: 8px 10px; font-size: 11px; font-weight: bold; cursor: pointer;">💾</button>
+                    <button type="button" class="btn-save-mini" onclick="salvarLinkEditadoCupom()" style="padding: 8px 10px;">💾</button>
                 </div>
 
                 <div style="display: flex; gap: 6px; margin-bottom: 6px;">
@@ -2382,7 +2482,7 @@
                     <input type="text" id="acaoLivreLink" placeholder="Link da loja" style="font-size: 11px; padding: 8px;">
                     <button type="button" class="btn-paste" onclick="colarCampo('acaoLivreLink')">📋</button>
                     <button type="button" class="btn-clear" onclick="limparCampo('acaoLivreLink')">✖</button>
-                    <button type="button" onclick="salvarLinkFixoDisparadorAtual()" style="background: #2e7d32; color: #fff; border: none; border-radius: 8px; padding: 8px 10px; font-size: 11px; cursor: pointer;">💾</button>
+                    <button type="button" class="btn-save-mini" onclick="salvarLinkFixoDisparadorAtual()">💾</button>
                 </div>
                 <details style="font-size: 11px; color: #283593; cursor: pointer; margin-bottom: 8px; background: #fff; padding: 6px; border-radius: 6px; border: 1px dashed #9fa8da;">
                     <summary style="font-weight: bold;">🖼️ Trocar imagem fixa (opcional)</summary>
@@ -2428,9 +2528,9 @@
                 </div>
             </div>
 
-            <label class="admin-label">🔗 Link de Afiliado (URL):</label>
+            <label class="admin-label">🔗 Link de Afiliado (Cole que puxa automático):</label>
             <div class="input-with-paste">
-                <input type="text" id="newLink" placeholder="Cole o link da loja..." oninput="autoDetectarPlataforma(this.value)">
+                <input type="text" id="newLink" placeholder="Cole o link da loja..." oninput="autoDetectarPlataforma(this.value)" onpaste="aoColarManualNoLink()">
                 <button type="button" class="btn-paste" onclick="colarCampo('newLink')">📋</button>
                 <button type="button" class="btn-magic-vitrine" id="btnPuxarVitrine" onclick="puxarDadosDoLinkVitrine()" title="Puxar título e foto">🪄</button>
                 <button type="button" class="btn-clear" onclick="limparCampo('newLink')">✖</button>
@@ -2471,14 +2571,17 @@
                 <input type="text" id="newPrecoPix" placeholder="Pix (ex: 89,99)" oninput="atualizarPreviaPrecoAdmin()">
                 <input type="text" id="newPrecoParcelado" placeholder="Total Parc (ex: 99,99)" oninput="atualizarPreviaPrecoAdmin()">
             </div>
-            <div class="grid-2cols">
-                <div style="max-width: 110px;">
-                    <input type="number" id="newQtdParcelas" placeholder="Vezes (6)" min="1" oninput="atualizarPreviaPrecoAdmin()">
+            <div class="parcelas-row">
+                <div class="parcelas-input-wrap">
+                    <input type="number" id="newQtdParcelas" placeholder="Vezes" min="1" inputmode="numeric" oninput="atualizarPreviaPrecoAdmin()">
+                    <button type="button" class="btn-clear" onclick="limparCampo('newQtdParcelas')" style="padding: 9px 8px;" title="Limpar parcelas">✖</button>
                 </div>
-                <select id="newTipoJuros" onchange="atualizarPreviaPrecoAdmin()">
-                    <option value="sem_juros">✅ Sem juros</option>
-                    <option value="com_juros">💳 Com juros</option>
-                </select>
+                <div class="parcelas-select-wrap">
+                    <select id="newTipoJuros" onchange="atualizarPreviaPrecoAdmin()">
+                        <option value="sem_juros">✅ Sem juros</option>
+                        <option value="com_juros">💳 Com juros</option>
+                    </select>
+                </div>
             </div>
             <input type="text" id="newPrecoFinal" placeholder="Resumo automático do preço" style="margin-bottom: 6px; background: #f1f8e9; font-size: 12px; color: #2e7d32; font-weight: bold;">
 
