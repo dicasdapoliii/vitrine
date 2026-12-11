@@ -62,6 +62,7 @@
 
         let produtos = [];
         let cuponsVitrine = [];
+        let logoCustomNuvem = "";
         let dadosExtrasNuvem = {};
         let categorias = [
             "Alimentos e bebidas", "Ar condicionado", "Automotivo e acessórios", "Bebê", 
@@ -89,7 +90,7 @@
         let lojaFiltroCuponsAtiva = "TODAS";
 
         // ==========================================
-        // UTILITÁRIOS (BUSCA, TEMPO RELATIVO, LOJA, PREÇO)
+        // UTILITÁRIOS (BUSCA, TEMPO RELATIVO, LOJA, PREÇO, LOGO)
         // ==========================================
         function normalizarBusca(texto) {
             return String(texto || "")
@@ -132,6 +133,65 @@
             return isNaN(num) ? 99999999 : num;
         }
 
+        function aplicarLogoNaTela() {
+            const imgEl = document.getElementById('logoImg');
+            if (!imgEl) return;
+            if (logoCustomNuvem && (logoCustomNuvem.startsWith('data:image') || logoCustomNuvem.startsWith('http'))) {
+                imgEl.src = logoCustomNuvem;
+            } else {
+                imgEl.src = "logo.jpeg";
+            }
+        }
+
+        window.abrirSeletorLogo = function() {
+            const inp = document.getElementById('inputLogoAdmin');
+            if (inp) inp.click();
+        }
+
+        window.processarUploadLogo = function(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                const img = new Image();
+                img.onload = async function() {
+                    const canvas = document.createElement('canvas');
+                    const dim = 360;
+                    canvas.width = dim;
+                    canvas.height = dim;
+                    const ctx = canvas.getContext('2d');
+                    ctx.fillStyle = "#f7f4ec";
+                    ctx.fillRect(0, 0, dim, dim);
+
+                    const escala = Math.min(dim / img.width, dim / img.height);
+                    const w = Math.round(img.width * escala);
+                    const h = Math.round(img.height * escala);
+                    const x = Math.round((dim - w) / 2);
+                    const y = Math.round((dim - h) / 2);
+                    ctx.drawImage(img, x, y, w, h);
+
+                    logoCustomNuvem = canvas.toDataURL('image/jpeg', 0.85);
+                    aplicarLogoNaTela();
+                    const ok = await salvarDadosNaNuvem(true);
+                    if (ok) {
+                        alert("✅ Nova logo salva e atualizada para todos na vitrine!");
+                    }
+                    event.target.value = "";
+                };
+                img.src = e.target.result;
+            };
+            reader.readAsDataURL(file);
+        }
+
+        window.restaurarLogoPadrao = async function() {
+            if (!confirm("Voltar para a logo padrão (logo.jpeg)?")) return;
+            logoCustomNuvem = "";
+            try { localStorage.removeItem('dicasdapoli_logo_custom'); } catch (e) {}
+            aplicarLogoNaTela();
+            const ok = await salvarDadosNaNuvem(true);
+            if (ok) alert("✅ Logo padrão restaurada!");
+        }
+
         function verificarSessaoAdminSalva() {
             try {
                 const expiraEm = parseInt(localStorage.getItem(ADMIN_AUTH_KEY) || "0", 10);
@@ -144,6 +204,8 @@
         function aplicarEstadoVisualAdmin(rolarAtePainel = false) {
             const barraTopo = document.getElementById('adminTopBar');
             if (barraTopo) barraTopo.style.display = isAdminLogado ? 'flex' : 'none';
+            const btnLogo = document.getElementById('btnTrocarLogo');
+            if (btnLogo) btnLogo.style.display = isAdminLogado ? 'flex' : 'none';
             const painel = document.getElementById('admin-panel');
             if (painel) painel.style.display = isAdminLogado ? 'block' : 'none';
 
@@ -194,6 +256,14 @@
             migrarLinkAntigoAmazon();
             isAdminLogado = verificarSessaoAdminSalva();
 
+            try {
+                const logoCache = localStorage.getItem('dicasdapoli_logo_custom');
+                if (logoCache) {
+                    logoCustomNuvem = logoCache;
+                    aplicarLogoNaTela();
+                }
+            } catch (e) {}
+
             const container = document.getElementById('productList');
             if (container) {
                 container.innerHTML = "<p style='grid-column:1/-1; text-align:center; color:#6f42c1; font-weight:bold; font-size:14px; padding: 20px 0;'>⏳ Carregando ofertas...</p>";
@@ -212,6 +282,8 @@
                 dadosExtrasNuvem = (typeof resultado === "object" && resultado !== null) ? resultado : {};
                 produtos = resultado.produtos || resultado.record?.produtos || [];
                 cuponsVitrine = Array.isArray(resultado.cuponsVitrine) ? resultado.cuponsVitrine : [];
+                logoCustomNuvem = resultado.logoCustom || "";
+                aplicarLogoNaTela();
                 
                 if (resultado.categorias && Array.isArray(resultado.categorias) && resultado.categorias.length > 0) {
                     categorias = resultado.categorias;
@@ -221,6 +293,8 @@
                     localStorage.setItem('dicasdapoli_produtos', JSON.stringify(produtos));
                     localStorage.setItem('dicasdapoli_categorias', JSON.stringify(categorias));
                     localStorage.setItem('dicasdapoli_cupons_vitrine', JSON.stringify(cuponsVitrine));
+                    if (logoCustomNuvem) localStorage.setItem('dicasdapoli_logo_custom', logoCustomNuvem);
+                    else localStorage.removeItem('dicasdapoli_logo_custom');
                 } catch (e) {}
 
                 atualizarSelectsDeCategorias();
@@ -251,11 +325,15 @@
 
         async function salvarDadosNaNuvem(silencioso = false) {
             try {
+                // Limpa automaticamente cupons já expirados antes de salvar
+                cuponsVitrine = obterCuponsValidos();
+
                 const payload = {
                     ...dadosExtrasNuvem,
                     produtos: produtos,
                     categorias: categorias,
-                    cuponsVitrine: cuponsVitrine
+                    cuponsVitrine: cuponsVitrine,
+                    logoCustom: logoCustomNuvem
                 };
 
                 let resposta = await fetch(NPOINT_URL, {
@@ -270,6 +348,8 @@
                     localStorage.setItem('dicasdapoli_produtos', JSON.stringify(produtos));
                     localStorage.setItem('dicasdapoli_categorias', JSON.stringify(categorias));
                     localStorage.setItem('dicasdapoli_cupons_vitrine', JSON.stringify(cuponsVitrine));
+                    if (logoCustomNuvem) localStorage.setItem('dicasdapoli_logo_custom', logoCustomNuvem);
+                    else localStorage.removeItem('dicasdapoli_logo_custom');
                 } catch (e) {}
 
                 if (!silencioso) {
@@ -284,8 +364,16 @@
         }
 
         // ==========================================
-        // 3. ABA DE CUPONS ESTILO PROMOZONE (CLIENTE + ADMIN)
+        // 3. ABA DE CUPONS ESTILO PROMOZONE (CLIENTE + ADMIN + VALIDADE)
         // ==========================================
+        function obterCuponsValidos() {
+            const agora = Date.now();
+            return (cuponsVitrine || []).filter(c => {
+                if (!c.expiraEm) return true;
+                return agora <= Number(c.expiraEm);
+            });
+        }
+
         window.selecionarLojaFiltroCupons = function(loja) {
             lojaFiltroCuponsAtiva = loja;
             document.querySelectorAll('.coupon-store-pill').forEach(btn => {
@@ -335,19 +423,21 @@
         function renderizarAbaCupons() {
             const listaEl = document.getElementById('listaCuponsVitrine');
             const badgeQtd = document.getElementById('badgeQtdCupons');
-            if (badgeQtd) badgeQtd.innerText = cuponsVitrine.length > 0 ? `(${cuponsVitrine.length})` : "";
+            const validos = obterCuponsValidos();
+
+            if (badgeQtd) badgeQtd.innerText = validos.length > 0 ? `(${validos.length})` : "";
             if (!listaEl) return;
 
-            const filtrados = cuponsVitrine.filter(c => {
+            const filtrados = validos.filter(c => {
                 if (lojaFiltroCuponsAtiva === "TODAS") return true;
                 return (c.loja || "").toUpperCase() === lojaFiltroCuponsAtiva;
             }).sort((a, b) => (parseInt(b.criadoEm || b.id || 0, 10) - parseInt(a.criadoEm || a.id || 0, 10)));
 
             if (filtrados.length === 0) {
                 listaEl.innerHTML = `
-                    <div style="text-align:center; padding: 24px 12px; color:#6b7280; font-size:13px; background:#f9fafb; border-radius:14px; border:1px dashed #d1d5db;">
-                        🎟️ Nenhum cupom ativo nesta loja no momento.<br>
-                        Use os botões de resgate rápido acima para ver os cupons oficiais!
+                    <div style="text-align:center; padding: 20px 12px; color:#6b7280; font-size:13px; background:#f9fafb; border-radius:14px; border:1px dashed #d1d5db;">
+                        🎟️ Nenhum código de cupom cadastrado nesta loja no momento.<br>
+                        Toque nos atalhos oficiais acima para resgatar cupons direto na loja!
                     </div>
                 `;
                 return;
@@ -359,7 +449,6 @@
                 const tempo = formatarTempoRelativo(c.criadoEm || c.id);
                 const linkAtivar = obterLinkAtivarCupom(c.loja, c.link);
                 const codEsc = escaparAspas(c.codigo);
-
                 const btnDelAdmin = isAdminLogado
                     ? `<button type="button" onclick="excluirCupomVitrine('${c.id}')" style="background:#ffebee; color:#c62828; border:none; padding:4px 8px; border-radius:6px; font-size:11px; font-weight:bold; cursor:pointer;">🗑️ Excluir</button>`
                     : "";
@@ -367,7 +456,10 @@
                 html += `
                     <div class="promo-coupon-card">
                         <div class="promo-coupon-top">
-                            <span class="store-tag" style="background:${badge.bg}; color:${badge.cor};">${badge.nome}</span>
+                            <div style="display:flex; align-items:center; gap:5px; flex-wrap:wrap;">
+                                <span class="store-tag" style="background:${badge.bg}; color:${badge.cor};">${badge.nome}</span>
+                                <span class="badge-urgencia-cupom">🔥 Corre antes que expire!</span>
+                            </div>
                             <div style="display:flex; align-items:center; gap:6px;">
                                 ${tempo ? `<span class="time-tag"><i class="fa-regular fa-clock"></i> ${tempo}</span>` : ""}
                                 ${btnDelAdmin}
@@ -404,15 +496,23 @@
             const titulo = (document.getElementById('novoCupomTitulo').value || "").trim();
             const regra = (document.getElementById('novoCupomRegra').value || "").trim();
             const link = (document.getElementById('novoCupomLink').value || "").trim() || obterLinkPadraoAbaCupom(loja);
+            const validadeDias = parseInt(document.getElementById('novoCupomValidade')?.value || "0", 10);
 
             if (!codigo) {
                 alert("Digite o código do cupom!");
                 return;
             }
 
+            let expiraEm = null;
+            if (!isNaN(validadeDias) && validadeDias > 0) {
+                expiraEm = Date.now() + (validadeDias * 24 * 60 * 60 * 1000);
+            }
+
             cuponsVitrine.unshift({
                 id: String(Date.now()),
                 criadoEm: Date.now(),
+                expiraEm: expiraEm,
+                validadeDias: validadeDias > 0 ? validadeDias : 0,
                 loja: loja,
                 codigo: codigo,
                 titulo: titulo || `Cupom ${loja}`,
@@ -423,6 +523,7 @@
             document.getElementById('novoCupomCodigo').value = "";
             document.getElementById('novoCupomTitulo').value = "";
             document.getElementById('novoCupomRegra').value = "";
+            if (document.getElementById('novoCupomValidade')) document.getElementById('novoCupomValidade').value = "0";
             aoMudarLojaNovoCupom();
 
             renderizarAbaCupons();
@@ -441,13 +542,14 @@
         function renderizarListaCuponsAdmin() {
             const el = document.getElementById('listaCuponsAdmin');
             if (!el) return;
-            if (cuponsVitrine.length === 0) {
-                el.innerHTML = "<span style='font-size:11px; color:#777;'>Nenhum cupom cadastrado na aba Cupons ainda.</span>";
+            const validos = obterCuponsValidos();
+            if (validos.length === 0) {
+                el.innerHTML = "<span style='font-size:11px; color:#777;'>Nenhum cupom ativo na aba Cupons.</span>";
                 return;
             }
-            el.innerHTML = cuponsVitrine.map(c => `
+            el.innerHTML = validos.map(c => `
                 <div style="display:flex; justify-content:space-between; align-items:center; background:#fff; padding:6px 8px; border-radius:6px; border:1px solid #ddd; font-size:12px;">
-                    <span><b>${c.codigo}</b> (${c.loja})</span>
+                    <span><b>${c.codigo}</b> (${c.loja})${c.expiraEm ? ` <small style="color:#6b21a8;">⏳ ${c.validadeDias ? c.validadeDias + 'd' : 'auto'}</small>` : ''}</span>
                     <button type="button" onclick="excluirCupomVitrine('${c.id}')" style="background:#f44336; color:#fff; border:none; padding:3px 7px; border-radius:4px; font-size:11px; cursor:pointer;">🗑️</button>
                 </div>
             `).join('');
@@ -620,10 +722,19 @@
                         mostrarPreviaImagem(dados.imagem);
                     }
                     if (msgEl) {
-                        msgEl.style.color = "#2e7d32";
-                        msgEl.innerText = (dados.titulo || dados.imagem)
-                            ? "✅ Dados puxados! Confira os campos ou carregue uma foto do celular."
-                            : "⚠️ A loja bloqueou leitura automática. Preencha o título e envie a foto do celular.";
+                        if (dados.titulo && dados.imagem) {
+                            msgEl.style.color = "#2e7d32";
+                            msgEl.innerText = "✅ Título e foto puxados! Confira os campos abaixo.";
+                        } else if (dados.titulo && !dados.imagem) {
+                            msgEl.style.color = "#d97706";
+                            msgEl.innerText = "⚠️ Título puxado, mas a loja não liberou a foto — carregue a foto do celular abaixo.";
+                        } else if (!dados.titulo && dados.imagem) {
+                            msgEl.style.color = "#2e7d32";
+                            msgEl.innerText = "✅ Foto puxada! Preencha o título abaixo.";
+                        } else {
+                            msgEl.style.color = "#c62828";
+                            msgEl.innerText = "⚠️ A loja bloqueou leitura automática. Preencha o título e envie a foto do celular.";
+                        }
                     }
                 } else {
                     if (msgEl) { msgEl.style.color = "#c62828"; msgEl.innerText = "⚠️ Não foi possível ler o link automaticamente."; }
@@ -731,7 +842,7 @@
 
             const filtroSelect = document.getElementById('categoryFilter');
             let filtroHtml = `<option value="todos">🛒 Todas as Categorias</option>
-                              <option value="relampago">⚡ Ofertas Relâmpago (Destaques)</option>`;
+                              <option value="relampago">⚡ Ofertas Relâmpago</option>`;
             categorias.forEach(cat => { filtroHtml += `<option value="${cat}">${cat}</option>`; });
             if (filtroSelect) filtroSelect.innerHTML = filtroHtml;
 
@@ -1440,7 +1551,7 @@
         }
 
         // ==========================================
-        // 9. GRADE 2 COLUNAS, CARROSSEL RELÂMPAGO E FILTROS
+        // 9. GRADE 2 COLUNAS, PÍLULA RELÂMPAGO, CONTADOR E FILTROS
         // ==========================================
         function escaparAspas(str) {
             return String(str || "").replace(/'/g, "\\'").replace(/"/g, "&quot;");
@@ -1480,31 +1591,20 @@
             navigator.clipboard.writeText(linkLimpo).then(() => alert("✅ Apenas o link copiado:\n" + linkLimpo));
         }
 
-        function renderizarCarrosselRelampago() {
-            const boxCarrossel = document.getElementById('boxCarrosselRelampago');
-            const trilho = document.getElementById('trilhoRelampago');
-            if (!boxCarrossel || !trilho) return;
+        window.copiarLinkFiltroAtual = function() {
+            const cat = document.getElementById('categoryFilter')?.value || 'todos';
+            const urlBase = window.location.origin + window.location.pathname;
 
-            if (modoProdutoUnicoAtivo) { boxCarrossel.style.display = "none"; return; }
-
-            const relampagos = produtos.filter(p => p.relampago === "sim").sort((a, b) =>
-                (parseInt(String(b.num).replace(/\D/g, ""), 10) || 0) - (parseInt(String(a.num).replace(/\D/g, ""), 10) || 0)
-            );
-
-            if (relampagos.length === 0) { boxCarrossel.style.display = "none"; return; }
-
-            trilho.innerHTML = relampagos.map(p => {
-                let precoCurto = p.precoPix ? `R$ ${formatarMoedaLimpa(p.precoPix)}` : (p.precoFinal ? p.precoFinal.slice(0, 22) : "Confira");
-                return `
-                    <div class="relampago-card">
-                        <img src="${p.img}" alt="${p.title}" loading="lazy" decoding="async">
-                        <div class="relampago-title">${p.title}</div>
-                        <div class="relampago-price">${precoCurto}</div>
-                        <a href="${p.link}" target="_blank" class="relampago-btn">Comprar ⚡</a>
-                    </div>
-                `;
-            }).join('');
-            boxCarrossel.style.display = "block";
+            if (cat !== 'todos' && cat !== 'relampago' && listaAtualFiltrada.length > 0) {
+                const linkLista = `${urlBase}?lista=${listaAtualFiltrada.map(p => p.id).join(',')}`;
+                navigator.clipboard.writeText(linkLista).then(() => {
+                    alert(`✅ Link da seleção "${cat}" (${listaAtualFiltrada.length} ofertas) copiado!`);
+                });
+                return;
+            }
+            navigator.clipboard.writeText(urlBase).then(() => {
+                alert("✅ Link da Vitrine Dicas da Poliii copiado!");
+            });
         }
 
         window.selecionarLojaFiltro = function(loja) {
@@ -1515,15 +1615,27 @@
             filtrarProdutos();
         }
 
+        function atualizarContadorResultados(qtd) {
+            const el = document.getElementById('contadorResultados');
+            if (!el) return;
+            if (modoProdutoUnicoAtivo) {
+                el.innerText = "✨ Oferta em destaque";
+            } else if (qtd === 1) {
+                el.innerText = "1 oferta encontrada";
+            } else {
+                el.innerText = `${qtd} ofertas encontradas`;
+            }
+        }
+
         function renderizarProdutos(lista, resetarPaginacao = true) {
             const container = document.getElementById('productList');
             if (!container) return;
 
-            renderizarCarrosselRelampago();
             if (resetarPaginacao) limiteAtualExibicao = PRODUTOS_POR_PAGINA;
 
             if (!lista || lista.length === 0) {
                 listaAtualFiltrada = [];
+                atualizarContadorResultados(0);
                 container.innerHTML = "<p style='grid-column:1/-1; text-align:center; color:#888; font-size:13px; padding: 18px 0;'>Nenhum produto encontrado nesta seleção.</p>";
                 return;
             }
@@ -1537,6 +1649,8 @@
                 let numB = parseInt(String(b.num).replace(/\D/g, ""), 10) || 0;
                 return numB - numA;
             });
+
+            atualizarContadorResultados(listaAtualFiltrada.length);
 
             const itensParaExibir = modoProdutoUnicoAtivo
                 ? listaAtualFiltrada
@@ -1889,7 +2003,9 @@
 
             const filtrados = produtos.filter(p => {
                 let matchLoja = true;
-                if (lojaFiltroAtiva !== "TODAS") {
+                if (lojaFiltroAtiva === "RELAMPAGO") {
+                    matchLoja = (p.relampago === "sim");
+                } else if (lojaFiltroAtiva !== "TODAS") {
                     const descUpper = (p.desc || "").toUpperCase();
                     const platUpper = (p.plataforma || "").toUpperCase();
                     matchLoja = descUpper.includes(lojaFiltroAtiva) || platUpper.includes(lojaFiltroAtiva);
@@ -2130,6 +2246,7 @@
         .header-banner { width: calc(100% + 36px); background: linear-gradient(135deg, #7b2cbf 0%, #c471ed 50%, #ff4081 100%); height: 112px; border-radius: 0 0 32px 32px; margin: -18px -18px 0 -18px; position: relative; box-shadow: 0 6px 20px rgba(123, 44, 191, 0.25); }
         .logo-wrapper { width: 138px; height: 138px; margin: -69px auto 10px auto; padding: 4px; border-radius: 50%; background: linear-gradient(45deg, #ff6b6b, #a855f7, #ec4899); box-shadow: 0 10px 25px rgba(0,0,0,0.18); position: relative; z-index: 2; }
         .logo-wrapper img { width: 100%; height: 100%; object-fit: contain; border-radius: 50%; border: 4px solid #ffffff; background: #f7f4ec; }
+        .btn-trocar-logo { display: none; position: absolute; bottom: 4px; right: 4px; width: 34px; height: 34px; border-radius: 50%; background: #2c3e50; color: #ffffff; border: 2px solid #ffffff; font-size: 14px; cursor: pointer; align-items: center; justify-content: center; box-shadow: 0 3px 8px rgba(0,0,0,0.3); z-index: 5; }
         .brand-title { font-size: 22px; font-weight: 800; color: #1f2937; display: flex; align-items: center; justify-content: center; gap: 6px; margin-bottom: 3px; text-align: center; }
         .bio { font-size: 13px; color: #6b7280; margin-bottom: 12px; text-align: center; font-weight: 500; }
         .social-icons { display: flex; gap: 16px; margin-bottom: 14px; }
@@ -2151,27 +2268,24 @@
         .main-tab-btn { flex: 1; border: none; background: transparent; color: #6b21a8; font-weight: 800; font-size: 14px; padding: 10px 8px; border-radius: 11px; cursor: pointer; transition: all 0.2s; }
         .main-tab-btn.active { background: linear-gradient(90deg, #7b2cbf 0%, #c471ed 100%); color: #ffffff; box-shadow: 0 3px 10px rgba(123, 44, 191, 0.3); }
 
-        /* CARROSSEL RELÂMPAGO */
-        #boxCarrosselRelampago { display: none; width: 100%; margin-bottom: 10px; background: linear-gradient(135deg, #fff3e0 0%, #ffebee 100%); border: 1px solid #ffccbc; border-radius: 14px; padding: 10px; }
-        .relampago-header { font-size: 12px; font-weight: 800; color: #d84315; margin-bottom: 8px; display: flex; align-items: center; gap: 6px; }
-        #trilhoRelampago { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 4px; scroll-snap-type: x mandatory; }
-        .relampago-card { min-width: 126px; max-width: 126px; background: #fff; border-radius: 10px; padding: 7px; box-shadow: 0 2px 6px rgba(0,0,0,0.07); display: flex; flex-direction: column; justify-content: space-between; scroll-snap-align: start; flex-shrink: 0; }
-        .relampago-card img { width: 100%; height: 80px; object-fit: contain; background: #fff; border-radius: 6px; margin-bottom: 5px; }
-        .relampago-title { font-size: 11px; font-weight: bold; color: #333; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; margin-bottom: 4px; line-height: 1.2; }
-        .relampago-price { font-size: 11px; font-weight: 800; color: #2e7d32; margin-bottom: 5px; }
-        .relampago-btn { background: #ff3d00; color: #fff; text-decoration: none; text-align: center; font-size: 11px; font-weight: bold; padding: 5px; border-radius: 6px; display: block; }
-
         /* FILTROS POR LOJA (PILLS) */
         .store-pills { display: flex; gap: 6px; overflow-x: auto; width: 100%; padding-bottom: 4px; margin-bottom: 8px; }
         .store-pill, .coupon-store-pill { background: #f3f4f6; color: #374151; border: 1px solid #e5e7eb; padding: 7px 12px; border-radius: 20px; font-size: 12px; font-weight: bold; cursor: pointer; white-space: nowrap; flex-shrink: 0; transition: all 0.2s; }
+        .store-pill.pill-relampago { background: #fff3e0; color: #d84315; border-color: #ffccbc; }
+        .store-pill.pill-relampago.active { background: linear-gradient(90deg, #ff5722 0%, #ff3d00 100%); color: #ffffff; border-color: #ff3d00; box-shadow: 0 2px 8px rgba(255,61,0,0.35); }
         .store-pill.active, .coupon-store-pill.active { background: #7b2cbf; color: #ffffff; border-color: #7b2cbf; box-shadow: 0 2px 6px rgba(123, 44, 191, 0.3); }
 
         .filter-section { width: 100%; display: flex; flex-direction: column; gap: 8px; }
         .filter-row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
         select, input { width: 100%; padding: 9px 10px; border: 1px solid #ddd; border-radius: 10px; font-size: 13px; outline: none; background: #fff; }
 
+        /* BARRA DE CONTADOR + COPIAR LINK */
+        .results-bar { display: flex; justify-content: space-between; align-items: center; width: 100%; margin-top: 8px; padding: 2px 2px 0 2px; }
+        #contadorResultados { font-size: 12px; font-weight: 700; color: #6b7280; }
+        .btn-copiar-filtro { background: #f3e8ff; color: #6b21a8; border: 1px solid #e9d5ff; padding: 5px 10px; border-radius: 8px; font-size: 11px; font-weight: 800; cursor: pointer; }
+
         /* GRADE 2 COLUNAS DE PRODUTOS */
-        .product-list { width: 100%; margin-top: 14px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+        .product-list { width: 100%; margin-top: 10px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
         .product-list.single-mode { grid-template-columns: 1fr; }
 
         .grid-product-card { background: #ffffff; border: 1px solid #ece8f5; border-radius: 14px; overflow: hidden; display: flex; flex-direction: column; box-shadow: 0 3px 10px rgba(0,0,0,0.06); position: relative; }
@@ -2207,8 +2321,16 @@
         .card-admin-grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 3px; margin-top: 4px; }
         .btn-adm-mini { border: none; color: #fff; border-radius: 5px; padding: 5px 2px; font-size: 10px; font-weight: bold; cursor: pointer; }
 
-        /* ABA DE CUPONS */
+        /* ABA DE CUPONS + ATALHOS OFICIAIS */
         #secaoCupons { display: none; width: 100%; }
+        .cupons-atalhos-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 10px; }
+        .atalho-cupom-btn { display: flex; align-items: center; justify-content: center; gap: 5px; padding: 9px 6px; border-radius: 10px; text-decoration: none; font-size: 11px; font-weight: 800; text-align: center; box-shadow: 0 2px 6px rgba(0,0,0,0.08); }
+        .atalho-ml { background: #ffe600; color: #2d3277; border: 1px solid #e6cf00; }
+        .atalho-amz { background: #232f3e; color: #ff9900; }
+        .atalho-shp { background: #ee4d2d; color: #ffffff; }
+        .atalho-mgl { background: #0086ff; color: #ffffff; }
+
+        .badge-urgencia-cupom { font-size: 10px; font-weight: 800; color: #c2410c; background: #fff7ed; border: 1px solid #fed7aa; padding: 2px 7px; border-radius: 6px; }
         .promo-coupon-card { background: #ffffff; border: 1.5px dashed #c084fc; border-radius: 14px; padding: 12px; margin-bottom: 10px; box-shadow: 0 2px 8px rgba(123,44,191,0.07); }
         .promo-coupon-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
         .promo-coupon-title { font-size: 14px; font-weight: 800; color: #1f2937; margin-bottom: 2px; }
@@ -2266,6 +2388,8 @@
 
         <div class="logo-wrapper">
             <img id="logoImg" src="logo.jpeg" alt="Dicas da Poliii">
+            <input type="file" id="inputLogoAdmin" accept="image/*" style="display: none;" onchange="processarUploadLogo(event)">
+            <button type="button" id="btnTrocarLogo" class="btn-trocar-logo" onclick="abrirSeletorLogo()" title="Trocar foto da logo">📷</button>
         </div>
         
         <h1 class="brand-title">
@@ -2308,13 +2432,9 @@
 
         <!-- SEÇÃO 1: PROMOÇÕES (GRADE 2 COLUNAS) -->
         <div id="secaoPromocoes" style="width: 100%;">
-            <div id="boxCarrosselRelampago">
-                <div class="relampago-header">⚡ OFERTAS RELÂMPAGO EM DESTAQUE</div>
-                <div id="trilhoRelampago"></div>
-            </div>
-
             <div class="store-pills">
                 <button type="button" class="store-pill active" data-loja="TODAS" onclick="selecionarLojaFiltro('TODAS')">🛒 Todas</button>
+                <button type="button" class="store-pill pill-relampago" data-loja="RELAMPAGO" onclick="selecionarLojaFiltro('RELAMPAGO')">⚡ Relâmpago</button>
                 <button type="button" class="store-pill" data-loja="MERCADO LIVRE" onclick="selecionarLojaFiltro('MERCADO LIVRE')">💛 M. Livre</button>
                 <button type="button" class="store-pill" data-loja="AMAZON" onclick="selecionarLojaFiltro('AMAZON')">📦 Amazon</button>
                 <button type="button" class="store-pill" data-loja="SHOPEE" onclick="selecionarLojaFiltro('SHOPEE')">🧡 Shopee</button>
@@ -2335,11 +2455,23 @@
                 <button id="btnCompartilharCategoria" onclick="compartilharCategoriaAtual()">🔗 Compartilhar Esta Categoria</button>
             </div>
 
+            <div class="results-bar">
+                <span id="contadorResultados">Carregando...</span>
+                <button type="button" class="btn-copiar-filtro" onclick="copiarLinkFiltroAtual()">🔗 Copiar Link</button>
+            </div>
+
             <div class="product-list" id="productList"></div>
         </div>
 
         <!-- SEÇÃO 2: ABA DE CUPONS ESTILO PROMOZONE -->
         <div id="secaoCupons">
+            <div class="cupons-atalhos-grid">
+                <a href="https://www.mercadolivre.com.br/cupons?matt_word=pepo8413118&matt_tool=46346758&forceInApp=true" target="_blank" class="atalho-cupom-btn atalho-ml">💛 Cupons M. Livre ↗</a>
+                <a href="https://link.amazon/A0c8Fj2tA" target="_blank" class="atalho-cupom-btn atalho-amz">📦 Cupons Amazon ↗</a>
+                <a href="https://s.shopee.com.br/8ANLneMzRi" target="_blank" class="atalho-cupom-btn atalho-shp">🧡 Cupons Shopee ↗</a>
+                <a href="https://www.magazinevoce.com.br/magazineofertinhasdapoli/" target="_blank" class="atalho-cupom-btn atalho-mgl">💙 Cupons Magalu ↗</a>
+            </div>
+
             <div class="store-pills">
                 <button type="button" class="coupon-store-pill active" data-loja="TODAS" onclick="selecionarLojaFiltroCupons('TODAS')">🎟️ Todos</button>
                 <button type="button" class="coupon-store-pill" data-loja="MERCADO LIVRE" onclick="selecionarLojaFiltroCupons('MERCADO LIVRE')">💛 M. Livre</button>
@@ -2361,6 +2493,12 @@
                     <button type="button" class="btn-close-admin" style="background: #ffebee; color: #c62828;" onclick="limparFormularioprincipal()">🧹 Limpar</button>
                     <button class="btn-close-admin" onclick="sairDoAdmin()">✕ Sair</button>
                 </div>
+            </div>
+
+            <!-- ATALHO RÁPIDO PARA TROCAR / RESTAURAR LOGO -->
+            <div style="display:flex; gap:6px; margin-bottom:12px;">
+                <button type="button" onclick="abrirSeletorLogo()" style="flex:1; background:#6f42c1; color:#fff; border:none; padding:8px; border-radius:8px; font-size:11px; font-weight:bold; cursor:pointer;">📷 Trocar Foto da Logo</button>
+                <button type="button" onclick="restaurarLogoPadrao()" style="background:#e0e0e0; color:#333; border:none; padding:8px 10px; border-radius:8px; font-size:11px; font-weight:bold; cursor:pointer;">🔄 Logo Padrão</button>
             </div>
 
             <!-- GERENCIADOR DA ABA DE CUPONS DA VITRINE -->
@@ -2397,6 +2535,16 @@
                     <button type="button" class="btn-paste" onclick="colarCampo('novoCupomLink')">📋</button>
                     <button type="button" class="btn-clear" onclick="limparCampo('novoCupomLink')">✖</button>
                     <button type="button" class="btn-save-mini" onclick="salvarLinkPadraoNovoCupom()" title="Salvar como link padrão desta loja">💾</button>
+                </div>
+
+                <div style="margin: 6px 0 8px 0;">
+                    <label style="font-size: 11px; font-weight: bold; color: #6b21a8; display: block; margin-bottom: 3px;">⏳ Validade automática (oculta para o cliente):</label>
+                    <select id="novoCupomValidade" style="font-size: 12px; padding: 7px; border-color: #c084fc;">
+                        <option value="0">♾️ Sem prazo (eu apago manualmente)</option>
+                        <option value="1">⏳ 1 dia (some sozinho em 24h)</option>
+                        <option value="3">⏳ 3 dias</option>
+                        <option value="7">⏳ 7 dias (1 semana)</option>
+                    </select>
                 </div>
 
                 <button type="button" onclick="adicionarCupomVitrine()" style="width:100%; background:#7b2cbf; color:#fff; border:none; padding:9px; border-radius:8px; font-weight:bold; font-size:12px; cursor:pointer; margin-bottom:8px;">➕ Publicar Cupom na Aba Cupons</button>
