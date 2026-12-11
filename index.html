@@ -92,6 +92,82 @@
         // ==========================================
         // UTILITÁRIOS (BUSCA, TEMPO RELATIVO, LOJA, PREÇO, LOGO)
         // ==========================================
+
+        // ==========================================
+        // RASTREAMENTO DE CLIQUES E ORIGEM (STATUS, STORIES, GRUPO, BIO)
+        // ==========================================
+        function capturarOrigemVisita() {
+            const params = new URLSearchParams(window.location.search);
+            const origemUrl = (params.get('origem') || '').trim().toLowerCase();
+            if (origemUrl) {
+                try { sessionStorage.setItem('dicasdapoli_origem_visita', origemUrl); } catch (e) {}
+                return origemUrl;
+            }
+            try {
+                const salva = sessionStorage.getItem('dicasdapoli_origem_visita');
+                if (salva) return salva;
+            } catch (e) {}
+            return 'direto';
+        }
+
+        function obterOrigemAtual() {
+            try {
+                return sessionStorage.getItem('dicasdapoli_origem_visita') || 'direto';
+            } catch (e) {
+                return 'direto';
+            }
+        }
+
+        window.registrarCliqueVitrine = function(tipo, item, loja) {
+            try {
+                const payload = JSON.stringify({
+                    fonte: "vitrine",
+                    tipo: tipo || "produto",
+                    item: String(item || "").slice(0, 80),
+                    loja: loja || "Vitrine",
+                    origem: obterOrigemAtual()
+                });
+                const url = `${ROBO_API_URL}/registrar-clique`;
+                if (navigator.sendBeacon) {
+                    const blob = new Blob([payload], { type: "application/json" });
+                    navigator.sendBeacon(url, blob);
+                } else {
+                    fetch(url, {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: payload,
+                        keepalive: true
+                    }).catch(() => {});
+                }
+            } catch (e) {}
+        }
+
+        window.copiarLinkRastreadoAdmin = function() {
+            const destino = document.getElementById('geradorDestino')?.value || 'vitrine';
+            const origem = document.getElementById('geradorOrigem')?.value || 'status';
+            const urlBase = window.location.origin + window.location.pathname;
+            let params = [];
+            if (destino === 'cupons') params.push('aba=cupons');
+            else if (destino === 'relampago') params.push('filtro=relampago');
+            if (origem && origem !== 'direto') params.push('origem=' + encodeURIComponent(origem));
+            const linkFinal = params.length > 0 ? `${urlBase}?${params.join('&')}` : urlBase;
+            const out = document.getElementById('linkRastreadoGerado');
+            if (out) out.value = linkFinal;
+            navigator.clipboard.writeText(linkFinal).then(() => {
+                alert("✅ Link rastreado copiado!\n" + linkFinal);
+            }).catch(() => {});
+        }
+
+        function rolarParaDestaqueProdutos() {
+            setTimeout(() => {
+                const alvo = document.querySelector('.results-bar') || document.getElementById('productList');
+                if (alvo) {
+                    const y = alvo.getBoundingClientRect().top + window.pageYOffset - 12;
+                    window.scrollTo({ top: Math.max(0, y), behavior: 'smooth' });
+                }
+            }, 180);
+        }
+
         function normalizarBusca(texto) {
             return String(texto || "")
                 .normalize("NFD")
@@ -469,9 +545,9 @@
                         ${c.regra ? `<div class="promo-coupon-rule">${c.regra}</div>` : ""}
                         <div class="promo-coupon-code-box">
                             <span class="promo-coupon-code">${c.codigo}</span>
-                            <button type="button" class="btn-copiar-cupom-card" onclick="copiarCupomCard(this, '${codEsc}')">📋 Copiar</button>
+                            <button type="button" class="btn-copiar-cupom-card" onclick="copiarCupomCard(this, '${codEsc}'); registrarCliqueVitrine('cupom', 'Copiar ${codEsc}', '${badge.nome}')">📋 Copiar</button>
                         </div>
-                        <a href="${linkAtivar}" target="_blank" class="btn-ativar-cupom">Ativar cupom na loja ↗</a>
+                        <a href="${linkAtivar}" target="_blank" class="btn-ativar-cupom" onclick="registrarCliqueVitrine('cupom', 'Ativar ${codEsc}', '${badge.nome}')">Ativar cupom na loja ↗</a>
                     </div>
                 `;
             });
@@ -1722,7 +1798,7 @@
                             <button type="button" class="btn-card-share-icon" onclick="compartilharCardCliente('${p.id}')" title="Compartilhar oferta">
                                 <i class="fa-solid fa-share-nodes"></i>
                             </button>
-                            <a href="${p.link}" target="_blank">
+                            <a href="${p.link}" target="_blank" onclick="registrarCliqueVitrine('produto', '${escaparAspas(p.num + ' ' + p.title)}', '${badgeLoja.nome}')">
                                 <img src="${p.img}" alt="${p.title}" loading="lazy" decoding="async">
                             </a>
                         </div>
@@ -1731,7 +1807,7 @@
                                 <span class="store-tag" style="background:${badgeLoja.bg}; color:${badgeLoja.cor};">${badgeLoja.nome}</span>
                                 <span class="time-tag">${tempoTxt || p.num}</span>
                             </div>
-                            <a href="${p.link}" target="_blank" class="grid-card-title">${p.title}</a>
+                            <a href="${p.link}" target="_blank" class="grid-card-title" onclick="registrarCliqueVitrine('produto', '${escaparAspas(p.num + ' ' + p.title)}', '${badgeLoja.nome}')">${p.title}</a>
                             <div class="grid-card-prices">
                                 ${precoAntigoHtml}
                                 <div class="card-price-row">
@@ -1741,7 +1817,7 @@
                                 ${subPreco ? `<div class="card-sub-price">${subPreco}</div>` : ""}
                             </div>
                             ${cupomHtml}
-                            <a href="${p.link}" target="_blank" class="grid-btn-buy">Ver oferta</a>
+                            <a href="${p.link}" target="_blank" class="grid-btn-buy" onclick="registrarCliqueVitrine('produto', '${escaparAspas(p.num + ' ' + p.title)}', '${badgeLoja.nome}')">Ver oferta</a>
                             ${botoesAdmin}
                         </div>
                     </div>
@@ -1953,9 +2029,12 @@
         }
 
         function verificarModoListaOuProduto() {
+            capturarOrigemVisita();
             const parametros = new URLSearchParams(window.location.search);
             const idProduto = parametros.get('produto');
             const listaIds = parametros.get('lista');
+            const abaParam = (parametros.get('aba') || '').toLowerCase();
+            const filtroParam = (parametros.get('filtro') || '').toLowerCase();
 
             if (listaIds) {
                 modoProdutoUnicoAtivo = false;
@@ -1966,6 +2045,7 @@
                 if (h1El) h1El.innerText = "🛍️ Sacola de Ofertas da Poli";
                 if (bioEl) bioEl.innerText = "Seleção especial de produtos recomendados para você";
                 renderizarProdutos(produtosDaLista, true);
+                rolarParaDestaqueProdutos();
             } else if (idProduto) {
                 let prodUnico = produtos.find(item => String(item.id) === String(idProduto));
                 if (prodUnico) {
@@ -1976,13 +2056,25 @@
                     if (ogT) ogT.setAttribute('content', `${prodUnico.num} - ${prodUnico.title}`);
                     if (ogI && prodUnico.img && prodUnico.img.startsWith('http')) ogI.setAttribute('content', prodUnico.img);
                     renderizarProdutos([prodUnico], true);
+                    rolarParaDestaqueProdutos();
                 } else {
                     modoProdutoUnicoAtivo = false;
                     renderizarProdutos(produtos, true);
                 }
             } else {
                 modoProdutoUnicoAtivo = false;
-                renderizarProdutos(produtos, true);
+                if (abaParam === 'cupons') {
+                    trocarAbaPrincipal('cupons');
+                    setTimeout(() => {
+                        const secC = document.getElementById('secaoCupons');
+                        if (secC) secC.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                    }, 180);
+                } else if (filtroParam === 'relampago') {
+                    selecionarLojaFiltro('RELAMPAGO');
+                    rolarParaDestaqueProdutos();
+                } else {
+                    renderizarProdutos(produtos, true);
+                }
             }
         }
 
@@ -2419,8 +2511,8 @@
 
         <!-- Botões Rápidos de Conversão -->
         <div class="quick-cta-row">
-            <a href="https://s.shopee.com.br/8ANLneMzRi" target="_blank" class="btn-shopee-mini">🛍️ Cupons Shopee</a>
-            <a href="https://www.mercadolivre.com.br/cupons?matt_word=pepo8413118&matt_tool=46346758&forceInApp=true" target="_blank" class="btn-meli-mini">💛 Cupons M. Livre</a>
+            <a href="https://s.shopee.com.br/8ANLneMzRi" target="_blank" class="btn-shopee-mini" onclick="registrarCliqueVitrine('atalho', 'Topo Cupons Shopee', 'SHOPEE')">🛍️ Cupons Shopee</a>
+            <a href="https://www.mercadolivre.com.br/cupons?matt_word=pepo8413118&matt_tool=46346758&forceInApp=true" target="_blank" class="btn-meli-mini" onclick="registrarCliqueVitrine('atalho', 'Topo Cupons M. Livre', 'MELI')">💛 Cupons M. Livre</a>
         </div>
         <a href="https://chat.whatsapp.com/DyPxqUMmch07zp5j1xlB8S" target="_blank" rel="noopener noreferrer" class="btn-whatsapp-grupo">💬 Entrar no Grupo de Ofertas no WhatsApp</a>
 
@@ -2466,10 +2558,10 @@
         <!-- SEÇÃO 2: ABA DE CUPONS ESTILO PROMOZONE -->
         <div id="secaoCupons">
             <div class="cupons-atalhos-grid">
-                <a href="https://www.mercadolivre.com.br/cupons?matt_word=pepo8413118&matt_tool=46346758&forceInApp=true" target="_blank" class="atalho-cupom-btn atalho-ml">💛 Cupons M. Livre ↗</a>
-                <a href="https://link.amazon/A0c8Fj2tA" target="_blank" class="atalho-cupom-btn atalho-amz">📦 Cupons Amazon ↗</a>
-                <a href="https://s.shopee.com.br/8ANLneMzRi" target="_blank" class="atalho-cupom-btn atalho-shp">🧡 Cupons Shopee ↗</a>
-                <a href="https://www.magazinevoce.com.br/magazineofertinhasdapoli/" target="_blank" class="atalho-cupom-btn atalho-mgl">💙 Cupons Magalu ↗</a>
+                <a href="https://www.mercadolivre.com.br/cupons?matt_word=pepo8413118&matt_tool=46346758&forceInApp=true" target="_blank" class="atalho-cupom-btn atalho-ml" onclick="registrarCliqueVitrine('cupom', 'Atalho Cupons M. Livre', 'MELI')">💛 Cupons M. Livre ↗</a>
+                <a href="https://link.amazon/A0c8Fj2tA" target="_blank" class="atalho-cupom-btn atalho-amz" onclick="registrarCliqueVitrine('cupom', 'Atalho Cupons Amazon', 'AMAZON')">📦 Cupons Amazon ↗</a>
+                <a href="https://s.shopee.com.br/8ANLneMzRi" target="_blank" class="atalho-cupom-btn atalho-shp" onclick="registrarCliqueVitrine('cupom', 'Atalho Cupons Shopee', 'SHOPEE')">🧡 Cupons Shopee ↗</a>
+                <a href="https://www.magazinevoce.com.br/magazineofertinhasdapoli/" target="_blank" class="atalho-cupom-btn atalho-mgl" onclick="registrarCliqueVitrine('cupom', 'Atalho Cupons Magalu', 'MAGALU')">💙 Cupons Magalu ↗</a>
             </div>
 
             <div class="store-pills">
@@ -2499,6 +2591,29 @@
             <div style="display:flex; gap:6px; margin-bottom:12px;">
                 <button type="button" onclick="abrirSeletorLogo()" style="flex:1; background:#6f42c1; color:#fff; border:none; padding:8px; border-radius:8px; font-size:11px; font-weight:bold; cursor:pointer;">📷 Trocar Foto da Logo</button>
                 <button type="button" onclick="restaurarLogoPadrao()" style="background:#e0e0e0; color:#333; border:none; padding:8px 10px; border-radius:8px; font-size:11px; font-weight:bold; cursor:pointer;">🔄 Logo Padrão</button>
+            </div>
+
+            <!-- GERADOR RÁPIDO DE LINKS COM RASTREAMENTO DE ORIGEM -->
+            <div style="background:#e0f2fe; padding:10px; border-radius:10px; margin-bottom:14px; border:1.5px solid #38bdf8;">
+                <h4 style="font-size:12px; color:#0369a1; margin-bottom:6px;">📊 Gerar Link Rastreado p/ Artes (Status, Stories, Grupo)</h4>
+                <div class="grid-2cols">
+                    <select id="geradorDestino" style="font-size:11px; padding:7px;">
+                        <option value="vitrine">🛍️ Vitrine Geral</option>
+                        <option value="cupons">🎟️ Aba de Cupons</option>
+                        <option value="relampago">⚡ Ofertas Relâmpago</option>
+                    </select>
+                    <select id="geradorOrigem" style="font-size:11px; padding:7px;">
+                        <option value="status">🟢 Status WhatsApp</option>
+                        <option value="stories">📸 Stories Insta</option>
+                        <option value="grupo">💬 Grupo WhatsApp</option>
+                        <option value="bio_insta">🔗 Bio Instagram</option>
+                        <option value="tiktok">🎵 TikTok</option>
+                    </select>
+                </div>
+                <div class="input-with-paste" style="margin-bottom:0;">
+                    <input type="text" id="linkRastreadoGerado" readonly placeholder="Toque em Gerar e Copiar..." style="font-size:11px; padding:7px; background:#fff;">
+                    <button type="button" onclick="copiarLinkRastreadoAdmin()" style="background:#0284c7; color:#fff; border:none; border-radius:8px; padding:8px 10px; font-size:11px; font-weight:bold; cursor:pointer; white-space:nowrap;">📋 Gerar & Copiar</button>
+                </div>
             </div>
 
             <!-- GERENCIADOR DA ABA DE CUPONS DA VITRINE -->
