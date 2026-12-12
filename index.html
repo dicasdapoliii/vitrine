@@ -19,7 +19,7 @@
         // 1. CONFIGURAÇÃO DA NUVEM NPOINT, GREEN-API E LINKS FIXOS
         // ==========================================
         const NPOINT_URL = "https://api.npoint.io/fd32c904d4aafe739782"; 
-        const ROBO_API_URL = "https://robo-ofertas-whatsapp.onrender.com";
+        const ROBO_API_URL = "https://ir.dicasdapoli.com.br";
         const GREEN_API_INSTANCE = "710722755197";
         const GREEN_API_TOKEN = "7f26121b7a3a4fe5ac41abc60054a69526473ea64c004fa1a8";
         const GRUPO_VIP_ID = "120363379680961951@g.us";
@@ -120,29 +120,16 @@
 
         window.registrarCliqueVitrine = function(tipo, item, loja) {
             try {
-                const payload = JSON.stringify({
-                    fonte: "vitrine",
+                const params = new URLSearchParams({
                     tipo: tipo || "produto",
                     item: String(item || "").slice(0, 80),
                     loja: loja || "Vitrine",
-                    origem: obterOrigemAtual()
+                    origem: obterOrigemAtual(),
+                    t: String(Date.now())
                 });
-                const url = `${ROBO_API_URL}/registrar-clique`;
-                fetch(url, {
-                    method: "POST",
-                    mode: "cors",
-                    credentials: "omit",
-                    headers: { "Content-Type": "text/plain;charset=UTF-8" },
-                    body: payload,
-                    keepalive: true
-                }).catch(() => {
-                    try {
-                        if (navigator.sendBeacon) {
-                            const blob = new Blob([payload], { type: "text/plain;charset=UTF-8" });
-                            navigator.sendBeacon(url, blob);
-                        }
-                    } catch (err) {}
-                });
+                const urlGet = `${ROBO_API_URL}/registrar-clique?${params.toString()}`;
+                const pingImg = new Image();
+                pingImg.src = urlGet;
             } catch (e) {}
         }
 
@@ -2034,6 +2021,10 @@
 
         function verificarModoListaOuProduto() {
             capturarOrigemVisita();
+            if (!window._visitaVitrineRegistrada) {
+                window._visitaVitrineRegistrada = true;
+                registrarCliqueVitrine('visita', 'Visitas na Vitrine', 'VITRINE');
+            }
             const parametros = new URLSearchParams(window.location.search);
             const idProduto = parametros.get('produto');
             const listaIds = parametros.get('lista');
