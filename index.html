@@ -561,13 +561,17 @@
 
         async function adicionarCupomVitrine() {
             const loja = document.getElementById('novoCupomLoja').value;
-            const bruto = (document.getElementById('novoCupomCodigo').value || "").trim().toUpperCase();
+            const idsCuponsAba = ['novoCupomCodigo', 'novoCupomCodigo2', 'novoCupomCodigo3', 'novoCupomCodigo4', 'novoCupomCodigo5', 'novoCupomCodigo6', 'novoCupomCodigo7', 'novoCupomCodigo8', 'novoCupomCodigo9', 'novoCupomCodigo10'];
             const titulo = (document.getElementById('novoCupomTitulo').value || "").trim();
             const regra = (document.getElementById('novoCupomRegra').value || "").trim();
             const link = (document.getElementById('novoCupomLink').value || "").trim() || obterLinkPadraoAbaCupom(loja);
             const validadeDias = parseInt(document.getElementById('novoCupomValidade')?.value || "0", 10);
 
-            const listaCodigos = bruto.split(/[\n,;]+/).map(c => c.trim().toUpperCase()).filter(Boolean).slice(0, 10);
+            const listaCodigos = [];
+            idsCuponsAba.forEach(idC => {
+                const val = (document.getElementById(idC)?.value || "").trim().toUpperCase();
+                if (val && !listaCodigos.includes(val)) listaCodigos.push(val);
+            });
             if (listaCodigos.length === 0) {
                 alert("Digite ou cole pelo menos 1 código de cupom!");
                 return;
@@ -593,7 +597,16 @@
                 });
             });
 
-            document.getElementById('novoCupomCodigo').value = "";
+            idsCuponsAba.forEach((idC, i) => {
+                const elC = document.getElementById(idC);
+                if (elC) elC.value = "";
+                if (i > 0) {
+                    const wC = document.getElementById('wrapNovoCupom' + (i + 1));
+                    if (wC) wC.style.display = 'none';
+                }
+            });
+            const btnAddAba = document.getElementById('btnAddCupomAba');
+            if (btnAddAba) btnAddAba.style.display = 'block';
             document.getElementById('novoCupomTitulo').value = "";
             document.getElementById('novoCupomRegra').value = "";
             if (document.getElementById('novoCupomValidade')) document.getElementById('novoCupomValidade').value = "0";
@@ -697,7 +710,7 @@
                             puxarDadosDoLinkVitrine();
                         }
                     }
-                    if (idInput === 'novoCupomCodigo' || idInput === 'acaoLivreCupom' || idInput.startsWith('newCupom')) el.value = limpo.toUpperCase();
+                    if (idInput.startsWith('novoCupomCodigo') || idInput === 'acaoLivreCupom' || idInput.startsWith('newCupom')) el.value = limpo.toUpperCase();
                     if (idInput === 'newImg') mostrarPreviaImagem(limpo);
                     if (idInput === 'acaoLivreImgUrl') {
                         imagemAcaoLivreUrlExterna = limpo;
@@ -2349,6 +2362,22 @@
             preencherProximoNumeroAutomatico();
         }
 
+        function mostrarProximoCupomAba() {
+            for (const n of [2, 3, 4, 5, 6, 7, 8, 9, 10]) {
+                const w = document.getElementById('wrapNovoCupom' + n);
+                if (w && w.style.display === 'none') {
+                    w.style.display = 'flex';
+                    const inp = document.getElementById('novoCupomCodigo' + n);
+                    if (inp) inp.focus();
+                    if (n === 10) {
+                        const b = document.getElementById('btnAddCupomAba');
+                        if (b) b.style.display = 'none';
+                    }
+                    return;
+                }
+            }
+        }
+
         function mostrarProximoCupomVitrine() {
             for (const n of [2, 3, 4, 5]) {
                 const w = document.getElementById('wrapNewCupom' + n);
@@ -2666,13 +2695,57 @@
                     <option value="MAGALU">💙 Magalu</option>
                 </select>
 
-                <div class="input-with-paste" style="align-items: flex-start;">
-                    <textarea id="novoCupomCodigo" rows="3" placeholder="Cole 1 ou até 10 cupons (um por linha ou separados por vírgula)&#10;Ex:&#10;MELI20&#10;OFERTA15" style="flex:1; font-size: 12px; font-weight: bold; background: #fffde7; text-transform: uppercase; border: 1px solid #ddd; border-radius: 10px; padding: 8px; resize: vertical;" oninput="this.value = this.value.toUpperCase()"></textarea>
-                    <div style="display:flex; flex-direction:column; gap:4px;">
-                        <button type="button" class="btn-paste" onclick="colarCampo('novoCupomCodigo')">📋</button>
-                        <button type="button" class="btn-clear" onclick="limparCampo('novoCupomCodigo')">✖</button>
-                    </div>
+                <div class="input-with-paste">
+                    <input type="text" id="novoCupomCodigo" placeholder="Cupom 1 (ex: MELI20)" style="font-size: 12px; font-weight: bold; background: #fffde7; text-transform: uppercase;" oninput="this.value = this.value.toUpperCase()">
+                    <button type="button" class="btn-paste" onclick="colarCampo('novoCupomCodigo')">📋</button>
+                    <button type="button" class="btn-clear" onclick="limparCampo('novoCupomCodigo')">✖</button>
                 </div>
+                <div id="wrapNovoCupom2" class="input-with-paste" style="display:none;">
+                    <input type="text" id="novoCupomCodigo2" placeholder="Cupom 2" style="font-size: 12px; font-weight: bold; background: #fffde7; text-transform: uppercase;" oninput="this.value = this.value.toUpperCase()">
+                    <button type="button" class="btn-paste" onclick="colarCampo('novoCupomCodigo2')">📋</button>
+                    <button type="button" class="btn-clear" onclick="limparCampo('novoCupomCodigo2')">✖</button>
+                </div>
+                <div id="wrapNovoCupom3" class="input-with-paste" style="display:none;">
+                    <input type="text" id="novoCupomCodigo3" placeholder="Cupom 3" style="font-size: 12px; font-weight: bold; background: #fffde7; text-transform: uppercase;" oninput="this.value = this.value.toUpperCase()">
+                    <button type="button" class="btn-paste" onclick="colarCampo('novoCupomCodigo3')">📋</button>
+                    <button type="button" class="btn-clear" onclick="limparCampo('novoCupomCodigo3')">✖</button>
+                </div>
+                <div id="wrapNovoCupom4" class="input-with-paste" style="display:none;">
+                    <input type="text" id="novoCupomCodigo4" placeholder="Cupom 4" style="font-size: 12px; font-weight: bold; background: #fffde7; text-transform: uppercase;" oninput="this.value = this.value.toUpperCase()">
+                    <button type="button" class="btn-paste" onclick="colarCampo('novoCupomCodigo4')">📋</button>
+                    <button type="button" class="btn-clear" onclick="limparCampo('novoCupomCodigo4')">✖</button>
+                </div>
+                <div id="wrapNovoCupom5" class="input-with-paste" style="display:none;">
+                    <input type="text" id="novoCupomCodigo5" placeholder="Cupom 5" style="font-size: 12px; font-weight: bold; background: #fffde7; text-transform: uppercase;" oninput="this.value = this.value.toUpperCase()">
+                    <button type="button" class="btn-paste" onclick="colarCampo('novoCupomCodigo5')">📋</button>
+                    <button type="button" class="btn-clear" onclick="limparCampo('novoCupomCodigo5')">✖</button>
+                </div>
+                <div id="wrapNovoCupom6" class="input-with-paste" style="display:none;">
+                    <input type="text" id="novoCupomCodigo6" placeholder="Cupom 6" style="font-size: 12px; font-weight: bold; background: #fffde7; text-transform: uppercase;" oninput="this.value = this.value.toUpperCase()">
+                    <button type="button" class="btn-paste" onclick="colarCampo('novoCupomCodigo6')">📋</button>
+                    <button type="button" class="btn-clear" onclick="limparCampo('novoCupomCodigo6')">✖</button>
+                </div>
+                <div id="wrapNovoCupom7" class="input-with-paste" style="display:none;">
+                    <input type="text" id="novoCupomCodigo7" placeholder="Cupom 7" style="font-size: 12px; font-weight: bold; background: #fffde7; text-transform: uppercase;" oninput="this.value = this.value.toUpperCase()">
+                    <button type="button" class="btn-paste" onclick="colarCampo('novoCupomCodigo7')">📋</button>
+                    <button type="button" class="btn-clear" onclick="limparCampo('novoCupomCodigo7')">✖</button>
+                </div>
+                <div id="wrapNovoCupom8" class="input-with-paste" style="display:none;">
+                    <input type="text" id="novoCupomCodigo8" placeholder="Cupom 8" style="font-size: 12px; font-weight: bold; background: #fffde7; text-transform: uppercase;" oninput="this.value = this.value.toUpperCase()">
+                    <button type="button" class="btn-paste" onclick="colarCampo('novoCupomCodigo8')">📋</button>
+                    <button type="button" class="btn-clear" onclick="limparCampo('novoCupomCodigo8')">✖</button>
+                </div>
+                <div id="wrapNovoCupom9" class="input-with-paste" style="display:none;">
+                    <input type="text" id="novoCupomCodigo9" placeholder="Cupom 9" style="font-size: 12px; font-weight: bold; background: #fffde7; text-transform: uppercase;" oninput="this.value = this.value.toUpperCase()">
+                    <button type="button" class="btn-paste" onclick="colarCampo('novoCupomCodigo9')">📋</button>
+                    <button type="button" class="btn-clear" onclick="limparCampo('novoCupomCodigo9')">✖</button>
+                </div>
+                <div id="wrapNovoCupom10" class="input-with-paste" style="display:none;">
+                    <input type="text" id="novoCupomCodigo10" placeholder="Cupom 10" style="font-size: 12px; font-weight: bold; background: #fffde7; text-transform: uppercase;" oninput="this.value = this.value.toUpperCase()">
+                    <button type="button" class="btn-paste" onclick="colarCampo('novoCupomCodigo10')">📋</button>
+                    <button type="button" class="btn-clear" onclick="limparCampo('novoCupomCodigo10')">✖</button>
+                </div>
+                <button type="button" id="btnAddCupomAba" onclick="mostrarProximoCupomAba()" style="width:100%; background:#f3e8ff; color:#6b21a8; border:1px dashed #c084fc; border-radius:8px; padding:6px; font-size:11px; font-weight:bold; cursor:pointer; margin-bottom:6px;">➕ Adicionar outro cupom (até 10)</button>
 
                 <div class="input-with-paste">
                     <input type="text" id="novoCupomTitulo" placeholder="Título (ex: 20% OFF em todo o site)" style="font-size: 12px;">
