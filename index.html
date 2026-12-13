@@ -1931,13 +1931,13 @@
         window.enviarWhatsAppPrivado = function(idProduto) {
             let p = produtos.find(item => String(item.id) === String(idProduto));
             if (!p) return;
-            const texto = montarTextoWhatsAppEstiloRobo(p);
+            const texto = montarTextoWhatsAppEstiloRobo(p, 'privado');
             const urlZap = `https://wa.me/?text=${encodeURIComponent(texto)}`;
             window.open(urlZap, '_blank');
         }
 
-        function montarTextoWhatsAppEstiloRobo(p) {
-            let linkInteligente = `${ROBO_API_URL}/v/${p.id}`;
+        function montarTextoWhatsAppEstiloRobo(p, origem = '') {
+            let linkInteligente = `${ROBO_API_URL}/v/${p.id}${origem ? '?origem=' + encodeURIComponent(origem) : ''}`;
 
             let msg = `✨ *Olhem essa super oferta na Vitrine (${p.num})!*\n\n`;
             msg += `🔥 *${p.title}* 🔥\n\n`;
@@ -2674,6 +2674,7 @@
                         <option value="status">🟢 Status WhatsApp</option>
                         <option value="stories">📸 Stories Insta</option>
                         <option value="grupo">💬 Grupo WhatsApp</option>
+                        <option value="privado">👤 WhatsApp Privado</option>
                         <option value="bio_insta">🔗 Bio Instagram</option>
                         <option value="tiktok">🎵 TikTok</option>
                     </select>
