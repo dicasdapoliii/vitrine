@@ -277,7 +277,9 @@
             if (painel) painel.style.display = isAdminLogado ? 'block' : 'none';
 
             if (isAdminLogado) {
-                preencherProximoNumeroAutomatico();
+                [2, 3, 4, 5].forEach(n => { const w = document.getElementById('wrapNewCupom' + n); if (w) w.style.display = 'none'; });
+            const bAdd = document.getElementById('btnAddCupomVitrine'); if (bAdd) bAdd.style.display = 'block';
+            preencherProximoNumeroAutomatico();
                 selecionarAbaCentralCupons("meli");
                 aoMudarPlataformaDisparador();
                 aoMudarLojaNovoCupom();
@@ -559,32 +561,36 @@
 
         async function adicionarCupomVitrine() {
             const loja = document.getElementById('novoCupomLoja').value;
-            const codigo = (document.getElementById('novoCupomCodigo').value || "").trim().toUpperCase();
+            const bruto = (document.getElementById('novoCupomCodigo').value || "").trim().toUpperCase();
             const titulo = (document.getElementById('novoCupomTitulo').value || "").trim();
             const regra = (document.getElementById('novoCupomRegra').value || "").trim();
             const link = (document.getElementById('novoCupomLink').value || "").trim() || obterLinkPadraoAbaCupom(loja);
             const validadeDias = parseInt(document.getElementById('novoCupomValidade')?.value || "0", 10);
 
-            if (!codigo) {
-                alert("Digite o código do cupom!");
+            const listaCodigos = bruto.split(/[\n,;]+/).map(c => c.trim().toUpperCase()).filter(Boolean).slice(0, 10);
+            if (listaCodigos.length === 0) {
+                alert("Digite ou cole pelo menos 1 código de cupom!");
                 return;
             }
 
+            const agoraBase = Date.now();
             let expiraEm = null;
             if (!isNaN(validadeDias) && validadeDias > 0) {
-                expiraEm = Date.now() + (validadeDias * 24 * 60 * 60 * 1000);
+                expiraEm = agoraBase + (validadeDias * 24 * 60 * 60 * 1000);
             }
 
-            cuponsVitrine.unshift({
-                id: String(Date.now()),
-                criadoEm: Date.now(),
-                expiraEm: expiraEm,
-                validadeDias: validadeDias > 0 ? validadeDias : 0,
-                loja: loja,
-                codigo: codigo,
-                titulo: titulo || `Cupom ${loja}`,
-                regra: regra,
-                link: link
+            listaCodigos.slice().reverse().forEach((cod, idx) => {
+                cuponsVitrine.unshift({
+                    id: String(agoraBase + idx),
+                    criadoEm: agoraBase + idx,
+                    expiraEm: expiraEm,
+                    validadeDias: validadeDias > 0 ? validadeDias : 0,
+                    loja: loja,
+                    codigo: cod,
+                    titulo: titulo || `Cupom ${loja}`,
+                    regra: regra,
+                    link: link
+                });
             });
 
             document.getElementById('novoCupomCodigo').value = "";
@@ -691,6 +697,7 @@
                             puxarDadosDoLinkVitrine();
                         }
                     }
+                    if (idInput === 'novoCupomCodigo' || idInput === 'acaoLivreCupom' || idInput.startsWith('newCupom')) el.value = limpo.toUpperCase();
                     if (idInput === 'newImg') mostrarPreviaImagem(limpo);
                     if (idInput === 'acaoLivreImgUrl') {
                         imagemAcaoLivreUrlExterna = limpo;
@@ -1558,7 +1565,7 @@
         function montarTextoAcaoPromocionalLivre() {
             const plat = document.getElementById("acaoLivrePlataforma")?.value || "OFERTA ESPECIAL";
             const titulo = (document.getElementById("acaoLivreTitulo")?.value || "").trim();
-            const cupomAcao = (document.getElementById("acaoLivreCupom")?.value || "").trim();
+            const cupomAcao = (document.getElementById("acaoLivreCupom")?.value || "").trim().toUpperCase();
             let link = (document.getElementById("acaoLivreLink")?.value || "").trim() || obterLinkFixoDaPlataforma(plat);
             if (plat.includes("MERCADO LIVRE") && link.includes("mercadolivre.com.br")) link = garantirIdMeliNoLink(link);
 
@@ -1578,7 +1585,7 @@
             const texto = montarTextoAcaoPromocionalLivre();
             const plat = document.getElementById("acaoLivrePlataforma")?.value || "MERCADO LIVRE";
             const link = (document.getElementById("acaoLivreLink")?.value || "").trim() || obterLinkFixoDaPlataforma(plat);
-            const cupomAcao = (document.getElementById("acaoLivreCupom")?.value || "").trim();
+            const cupomAcao = (document.getElementById("acaoLivreCupom")?.value || "").trim().toUpperCase();
             if (!link && !cupomAcao) return alert("Preencha pelo menos o Nome do Cupom ou o Link!");
 
             if (modo === "copiar") {
@@ -1641,8 +1648,7 @@
         window.compartilharCardCliente = async function(idProduto) {
             let p = produtos.find(item => String(item.id) === String(idProduto));
             if (!p) return;
-            let urlBase = window.location.origin + window.location.pathname;
-            let linkProd = `${urlBase}?produto=${p.id}`;
+            let linkProd = `${ROBO_API_URL}/v/${p.id}`;
             if (navigator.share) {
                 try {
                     await navigator.share({ title: p.title, text: `Olha essa oferta na Dicas da Poliii: ${p.title}`, url: linkProd });
@@ -1754,12 +1760,15 @@
 
                 let cupomHtml = "";
                 if (p.cupom) {
-                    const cupEsc = escaparAspas(p.cupom);
-                    cupomHtml = `
-                        <button type="button" class="card-coupon-bar" onclick="copiarCupomCliente(this, '${cupEsc}')">
-                            🎟️ <b>${p.cupom}</b> <span>Copiar</span>
-                        </button>
-                    `;
+                    const listaC = String(p.cupom).split(/(?:\s+ou\s+|[,;/\n]+)/i).map(s => s.trim().toUpperCase()).filter(Boolean).slice(0, 5);
+                    cupomHtml = listaC.map(cod => {
+                        const cupEsc = escaparAspas(cod);
+                        return `
+                            <button type="button" class="card-coupon-bar" onclick="copiarCupomCliente(this, '${cupEsc}')">
+                                🎟️ <b>${cod}</b> <span>Copiar</span>
+                            </button>
+                        `;
+                    }).join('');
                 }
 
                 let botoesAdmin = "";
@@ -1775,8 +1784,9 @@
                             <button type="button" class="btn-adm-mini" style="background:#455a64;" onclick="copiarApenasLinkProduto('${p.id}')">🔗</button>
                             <button type="button" class="btn-adm-mini" style="background:#2196F3;" onclick="compartilharLinkDireto('${p.id}')">📝</button>
                             <button type="button" class="btn-adm-mini" style="background:#8e24aa;" onclick="compartilharProdutoComFoto('${p.id}')">🖼️</button>
-                            <button type="button" class="btn-adm-mini" id="btn-sacola-${p.id}" style="background:${corSac}; grid-column:span 3;" onclick="toggleProdutoSacola('${p.id}')">${txtSac}</button>
-                            <button type="button" class="btn-adm-mini" id="btn-vip-${p.id}" style="background:#2e7d32; grid-column:span 3;" onclick="dispararDiretoGrupoVip('${p.id}')">🚀 VIP</button>
+                            <button type="button" class="btn-adm-mini" id="btn-sacola-${p.id}" style="background:${corSac}; grid-column:span 2;" onclick="toggleProdutoSacola('${p.id}')">${txtSac}</button>
+                            <button type="button" class="btn-adm-mini" style="background:#25D366; grid-column:span 2;" onclick="enviarWhatsAppPrivado('${p.id}')" title="Enviar para um contato no WhatsApp com foto do produto">💬 Zap</button>
+                            <button type="button" class="btn-adm-mini" id="btn-vip-${p.id}" style="background:#2e7d32; grid-column:span 2;" onclick="dispararDiretoGrupoVip('${p.id}')">🚀 VIP</button>
                         </div>
                     `;
                 }
@@ -1905,9 +1915,16 @@
             navigator.clipboard.writeText(msg).then(() => alert(`✅ Link da categoria "${cat}" copiado!`));
         }
 
+        window.enviarWhatsAppPrivado = function(idProduto) {
+            let p = produtos.find(item => String(item.id) === String(idProduto));
+            if (!p) return;
+            const texto = montarTextoWhatsAppEstiloRobo(p);
+            const urlZap = `https://wa.me/?text=${encodeURIComponent(texto)}`;
+            window.open(urlZap, '_blank');
+        }
+
         function montarTextoWhatsAppEstiloRobo(p) {
-            let urlBase = window.location.origin + window.location.pathname;
-            let linkInteligente = `${urlBase}?produto=${p.id}`;
+            let linkInteligente = `${ROBO_API_URL}/v/${p.id}`;
 
             let msg = `✨ *Olhem essa super oferta na Vitrine (${p.num})!*\n\n`;
             msg += `🔥 *${p.title}* 🔥\n\n`;
@@ -2130,7 +2147,10 @@
             if (freteGratis) descMontada += (descMontada ? " • FRETE GRÁTIS" : "FRETE GRÁTIS");
             if (descExtra) descMontada += (descMontada ? " • " + descExtra : descExtra);
 
-            const cupom = document.getElementById('newCupom').value.trim();
+            const listaCuponsProd = ['newCupom', 'newCupom2', 'newCupom3', 'newCupom4', 'newCupom5']
+                .map(id => (document.getElementById(id)?.value || '').trim().toUpperCase())
+                .filter(Boolean);
+            const cupom = listaCuponsProd.join(' OU ');
             const precoAntigo = formatarMoedaLimpa(document.getElementById('newPrecoAntigo').value);
             const descontoPct = (document.getElementById('newDescontoPct').value || "").replace(/\D/g, "");
             const precoPix = formatarMoedaLimpa(document.getElementById('newPrecoPix').value);
@@ -2229,7 +2249,15 @@
 
             document.getElementById('newFreteGratis').checked = Boolean(p.freteGratis || descAntiga.includes("FRETE GR"));
             document.getElementById('newDesc').value = p.descExtra || "";
-            document.getElementById('newCupom').value = p.cupom || "";
+            const partesC = String(p.cupom || "").split(/(?:\s+ou\s+|[,;/\n]+)/i).map(s => s.trim().toUpperCase()).filter(Boolean).slice(0, 5);
+            ['newCupom', 'newCupom2', 'newCupom3', 'newCupom4', 'newCupom5'].forEach((cid, i) => {
+                const elC = document.getElementById(cid);
+                if (elC) elC.value = partesC[i] || "";
+                if (i > 0) {
+                    const wC = document.getElementById('wrapNewCupom' + (i + 1));
+                    if (wC) wC.style.display = partesC[i] ? 'flex' : 'none';
+                }
+            });
             document.getElementById('newPrecoAntigo').value = p.precoAntigo || "";
             document.getElementById('newDescontoPct').value = p.descontoPct || "";
             document.getElementById('newPrecoPix').value = p.precoPix || "";
@@ -2305,7 +2333,7 @@
         function cancelarEdicao() { limparFormularioprincipal(); }
 
         function limparFormularioprincipal() {
-            ['editId','newTitle','newDesc','newCupom','newPrecoAntigo','newDescontoPct','newPrecoPix','newPrecoParcelado','newQtdParcelas','newPrecoFinal','newImg','newLink'].forEach(id => {
+            ['editId','newTitle','newDesc','newCupom','newCupom2','newCupom3','newCupom4','newCupom5','newPrecoAntigo','newDescontoPct','newPrecoPix','newPrecoParcelado','newQtdParcelas','newPrecoFinal','newImg','newLink'].forEach(id => {
                 const el = document.getElementById(id); if (el) el.value = '';
             });
             document.getElementById('newPlataforma').value = 'MERCADO LIVRE';
@@ -2319,6 +2347,22 @@
             document.getElementById('btnSalvar').innerText = "💾 Salvar Produto na Nuvem";
             document.getElementById('btnCancelar').style.display = "none";
             preencherProximoNumeroAutomatico();
+        }
+
+        function mostrarProximoCupomVitrine() {
+            for (const n of [2, 3, 4, 5]) {
+                const w = document.getElementById('wrapNewCupom' + n);
+                if (w && w.style.display === 'none') {
+                    w.style.display = 'flex';
+                    const inp = document.getElementById('newCupom' + n);
+                    if (inp) inp.focus();
+                    if (n === 5) {
+                        const b = document.getElementById('btnAddCupomVitrine');
+                        if (b) b.style.display = 'none';
+                    }
+                    return;
+                }
+            }
         }
 
         window.onload = carregarDadosDaNuvem;
@@ -2622,10 +2666,12 @@
                     <option value="MAGALU">💙 Magalu</option>
                 </select>
 
-                <div class="input-with-paste">
-                    <input type="text" id="novoCupomCodigo" placeholder="Código (ex: MELI20)" style="font-size: 12px; font-weight: bold; background: #fffde7;">
-                    <button type="button" class="btn-paste" onclick="colarCampo('novoCupomCodigo')">📋</button>
-                    <button type="button" class="btn-clear" onclick="limparCampo('novoCupomCodigo')">✖</button>
+                <div class="input-with-paste" style="align-items: flex-start;">
+                    <textarea id="novoCupomCodigo" rows="3" placeholder="Cole 1 ou até 10 cupons (um por linha ou separados por vírgula)&#10;Ex:&#10;MELI20&#10;OFERTA15" style="flex:1; font-size: 12px; font-weight: bold; background: #fffde7; text-transform: uppercase; border: 1px solid #ddd; border-radius: 10px; padding: 8px; resize: vertical;" oninput="this.value = this.value.toUpperCase()"></textarea>
+                    <div style="display:flex; flex-direction:column; gap:4px;">
+                        <button type="button" class="btn-paste" onclick="colarCampo('novoCupomCodigo')">📋</button>
+                        <button type="button" class="btn-clear" onclick="limparCampo('novoCupomCodigo')">✖</button>
+                    </div>
                 </div>
 
                 <div class="input-with-paste">
@@ -2727,7 +2773,7 @@
                     <img id="previaImgAcaoLivre" src="" alt="Ticket" style="width: 100%; max-width: 260px; border-radius: 8px; border: 2px solid #3949ab;">
                 </div>
                 <div class="input-with-paste">
-                    <input type="text" id="acaoLivreCupom" placeholder="🎟️ Nome do Cupom" style="font-size: 12px; padding: 8px; background: #fffde7; font-weight: bold;">
+                    <input type="text" id="acaoLivreCupom" placeholder="🎟️ Nome do Cupom" style="font-size: 12px; padding: 8px; background: #fffde7; font-weight: bold; text-transform: uppercase;" oninput="this.value = this.value.toUpperCase()">
                     <button type="button" class="btn-paste" onclick="colarCampo('acaoLivreCupom')">📋</button>
                     <button type="button" class="btn-clear" onclick="limparCampo('acaoLivreCupom')">✖</button>
                 </div>
@@ -2843,12 +2889,33 @@
             </div>
             <input type="text" id="newPrecoFinal" placeholder="Resumo automático do preço" style="margin-bottom: 6px; background: #f1f8e9; font-size: 12px; color: #2e7d32; font-weight: bold;">
 
-            <label class="admin-label">🎟️ Cupom no Card (Opcional):</label>
+            <label class="admin-label">🎟️ Cupons no Card (Opcional — até 5, sempre em MAIÚSCULO):</label>
             <div class="input-with-paste">
-                <input type="text" id="newCupom" placeholder="Ex: PROMO10">
+                <input type="text" id="newCupom" placeholder="Cupom 1 (ex: PROMO10)" style="text-transform: uppercase;" oninput="this.value = this.value.toUpperCase()">
                 <button type="button" class="btn-paste" onclick="colarCampo('newCupom')">📋</button>
                 <button type="button" class="btn-clear" onclick="limparCampo('newCupom')">✖</button>
             </div>
+            <div id="wrapNewCupom2" class="input-with-paste" style="display:none;">
+                <input type="text" id="newCupom2" placeholder="Cupom 2" style="text-transform: uppercase;" oninput="this.value = this.value.toUpperCase()">
+                <button type="button" class="btn-paste" onclick="colarCampo('newCupom2')">📋</button>
+                <button type="button" class="btn-clear" onclick="limparCampo('newCupom2')">✖</button>
+            </div>
+            <div id="wrapNewCupom3" class="input-with-paste" style="display:none;">
+                <input type="text" id="newCupom3" placeholder="Cupom 3" style="text-transform: uppercase;" oninput="this.value = this.value.toUpperCase()">
+                <button type="button" class="btn-paste" onclick="colarCampo('newCupom3')">📋</button>
+                <button type="button" class="btn-clear" onclick="limparCampo('newCupom3')">✖</button>
+            </div>
+            <div id="wrapNewCupom4" class="input-with-paste" style="display:none;">
+                <input type="text" id="newCupom4" placeholder="Cupom 4" style="text-transform: uppercase;" oninput="this.value = this.value.toUpperCase()">
+                <button type="button" class="btn-paste" onclick="colarCampo('newCupom4')">📋</button>
+                <button type="button" class="btn-clear" onclick="limparCampo('newCupom4')">✖</button>
+            </div>
+            <div id="wrapNewCupom5" class="input-with-paste" style="display:none;">
+                <input type="text" id="newCupom5" placeholder="Cupom 5" style="text-transform: uppercase;" oninput="this.value = this.value.toUpperCase()">
+                <button type="button" class="btn-paste" onclick="colarCampo('newCupom5')">📋</button>
+                <button type="button" class="btn-clear" onclick="limparCampo('newCupom5')">✖</button>
+            </div>
+            <button type="button" id="btnAddCupomVitrine" onclick="mostrarProximoCupomVitrine()" style="width:100%; background:#f3e8ff; color:#6b21a8; border:1px dashed #c084fc; border-radius:8px; padding:6px; font-size:11px; font-weight:bold; cursor:pointer; margin-bottom:6px;">➕ Adicionar outro cupom (até 5)</button>
 
             <label class="admin-label">⚡ Destaque Relâmpago:</label>
             <select id="newRelampago" style="margin-bottom: 8px;">
