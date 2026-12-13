@@ -710,7 +710,7 @@
                             puxarDadosDoLinkVitrine();
                         }
                     }
-                    if (idInput.startsWith('novoCupomCodigo') || idInput === 'acaoLivreCupom' || idInput.startsWith('newCupom')) el.value = limpo.toUpperCase();
+                    if (idInput.startsWith('novoCupomCodigo') || idInput.startsWith('acaoLivreCupom') || idInput.startsWith('newCupom')) el.value = limpo.toUpperCase();
                     if (idInput === 'newImg') mostrarPreviaImagem(limpo);
                     if (idInput === 'acaoLivreImgUrl') {
                         imagemAcaoLivreUrlExterna = limpo;
@@ -1575,21 +1575,70 @@
             atualizarPreviaBannerDisparador();
         }
 
+        function obterListaCuponsDisparador() {
+            const itens = [];
+            const pares = [
+                ["acaoLivreCupom", "acaoLivreTitulo"],
+                ["acaoLivreCupom2", "acaoLivreTitulo2"],
+                ["acaoLivreCupom3", "acaoLivreTitulo3"],
+                ["acaoLivreCupom4", "acaoLivreTitulo4"],
+                ["acaoLivreCupom5", "acaoLivreTitulo5"]
+            ];
+            pares.forEach(([idCod, idRegra]) => {
+                const cod = (document.getElementById(idCod)?.value || "").trim().toUpperCase();
+                const regra = (document.getElementById(idRegra)?.value || "").trim();
+                if (cod) itens.push({ cod, regra });
+            });
+            return itens;
+        }
+
+        function mostrarProximoCupomDisparador() {
+            for (const n of [2, 3, 4, 5]) {
+                const w = document.getElementById("wrapAcaoLivre" + n);
+                if (w && w.style.display === "none") {
+                    w.style.display = "block";
+                    const inp = document.getElementById("acaoLivreCupom" + n);
+                    if (inp) inp.focus();
+                    if (n === 5) {
+                        const b = document.getElementById("btnAddCupomDisparador");
+                        if (b) b.style.display = "none";
+                    }
+                    return;
+                }
+            }
+        }
+
         function montarTextoAcaoPromocionalLivre() {
             const plat = document.getElementById("acaoLivrePlataforma")?.value || "OFERTA ESPECIAL";
-            const titulo = (document.getElementById("acaoLivreTitulo")?.value || "").trim();
-            const cupomAcao = (document.getElementById("acaoLivreCupom")?.value || "").trim().toUpperCase();
+            const itensCupons = obterListaCuponsDisparador();
+            const tituloGeral = (document.getElementById("acaoLivreTitulo")?.value || "").trim();
             let link = (document.getElementById("acaoLivreLink")?.value || "").trim() || obterLinkFixoDaPlataforma(plat);
             if (plat.includes("MERCADO LIVRE") && link.includes("mercadolivre.com.br")) link = garantirIdMeliNoLink(link);
 
-            let msg = `🚨 *CUPOM LIBERADO: ${plat}!* 🚨\n\n`;
-            if (titulo) msg += `🔥 *${titulo}*\n\n`;
-            msg += `👉 *Ative o cupom clicando no link abaixo e pesquise pelo produto desejado:*\n\n`;
-            if (cupomAcao) {
-                let lista = cupomAcao.split(/[,/]+/).map(c => c.trim()).filter(Boolean);
-                msg += lista.length > 1 ? `🎟️ *Cupons:* ${lista.map(c => `\`${c}\``).join(" ou ")}\n\n` : `🎟️ *Use o cupom:* \`${cupomAcao}\`\n\n`;
+            let msg = itensCupons.length > 1
+                ? `🚨 *CUPONS LIBERADOS: ${plat}!* 🚨\n\n`
+                : `🚨 *CUPOM LIBERADO: ${plat}!* 🚨\n\n`;
+
+            if (itensCupons.length === 1) {
+                if (itensCupons[0].regra) msg += `🔥 *${itensCupons[0].regra}*\n\n`;
+                msg += `👉 *Ative o cupom clicando no link abaixo e pesquise pelo produto desejado:*\n\n`;
+                msg += `🎟️ *Use o cupom:* \`${itensCupons[0].cod}\`\n\n`;
+            } else if (itensCupons.length > 1) {
+                msg += `👉 *Ative os cupons clicando no link abaixo e aplique no carrinho:*\n\n`;
+                itensCupons.forEach(it => {
+                    if (it.regra) {
+                        msg += `🎟️ *${it.regra}:* \`${it.cod}\`\n`;
+                    } else {
+                        msg += `🎟️ \`${it.cod}\`\n`;
+                    }
+                });
+                msg += `\n`;
+            } else {
+                if (tituloGeral) msg += `🔥 *${tituloGeral}*\n\n`;
+                msg += `👉 *Ative o cupom clicando no link abaixo e pesquise pelo produto desejado:*\n\n`;
             }
-            if (link) msg += `🛒 *Link para ativar o cupom:*\n${link}\n\n`;
+
+            if (link) msg += `🛒 *Link para ativar:*\n${link}\n\n`;
             msg += `⚡ *Para garantir o desconto, clique no link acima e aplique o cupom no carrinho!*`;
             return msg;
         }
@@ -1598,8 +1647,8 @@
             const texto = montarTextoAcaoPromocionalLivre();
             const plat = document.getElementById("acaoLivrePlataforma")?.value || "MERCADO LIVRE";
             const link = (document.getElementById("acaoLivreLink")?.value || "").trim() || obterLinkFixoDaPlataforma(plat);
-            const cupomAcao = (document.getElementById("acaoLivreCupom")?.value || "").trim().toUpperCase();
-            if (!link && !cupomAcao) return alert("Preencha pelo menos o Nome do Cupom ou o Link!");
+            const itensCupons = obterListaCuponsDisparador();
+            if (!link && itensCupons.length === 0) return alert("Preencha pelo menos o Nome do Cupom ou o Link!");
 
             if (modo === "copiar") {
                 await navigator.clipboard.writeText(texto);
@@ -2847,15 +2896,64 @@
                     <img id="previaImgAcaoLivre" src="" alt="Ticket" style="width: 100%; max-width: 260px; border-radius: 8px; border: 2px solid #3949ab;">
                 </div>
                 <div class="input-with-paste">
-                    <input type="text" id="acaoLivreCupom" placeholder="🎟️ Nome do Cupom" style="font-size: 12px; padding: 8px; background: #fffde7; font-weight: bold; text-transform: uppercase;" oninput="this.value = this.value.toUpperCase()">
+                    <input type="text" id="acaoLivreCupom" placeholder="🎟️ Cupom 1 (ex: NKMELI)" style="font-size: 12px; padding: 8px; background: #fffde7; font-weight: bold; text-transform: uppercase;" oninput="this.value = this.value.toUpperCase()">
                     <button type="button" class="btn-paste" onclick="colarCampo('acaoLivreCupom')">📋</button>
                     <button type="button" class="btn-clear" onclick="limparCampo('acaoLivreCupom')">✖</button>
                 </div>
                 <div class="input-with-paste">
-                    <input type="text" id="acaoLivreTitulo" placeholder="Regra opcional (ex: 20% OFF)" style="font-size: 12px; padding: 8px;">
+                    <input type="text" id="acaoLivreTitulo" placeholder="Regra opcional do Cupom 1 (ex: R$ 180 OFF acima de R$ 999)" style="font-size: 12px; padding: 8px;">
                     <button type="button" class="btn-paste" onclick="colarCampo('acaoLivreTitulo')">📋</button>
                     <button type="button" class="btn-clear" onclick="limparCampo('acaoLivreTitulo')">✖</button>
                 </div>
+                <div id="wrapAcaoLivre2" style="display:none; background:#fff; padding:6px; border-radius:8px; border:1px dashed #9fa8da; margin-bottom:6px;">
+                    <div class="input-with-paste">
+                        <input type="text" id="acaoLivreCupom2" placeholder="🎟️ Cupom 2" style="font-size: 12px; padding: 8px; background: #fffde7; font-weight: bold; text-transform: uppercase;" oninput="this.value = this.value.toUpperCase()">
+                        <button type="button" class="btn-paste" onclick="colarCampo('acaoLivreCupom2')">📋</button>
+                        <button type="button" class="btn-clear" onclick="limparCampo('acaoLivreCupom2')">✖</button>
+                    </div>
+                    <div class="input-with-paste" style="margin-bottom:0;">
+                        <input type="text" id="acaoLivreTitulo2" placeholder="Regra opcional do Cupom 2 (ex: R$ 20 OFF acima de R$ 119)" style="font-size: 11px; padding: 7px;">
+                        <button type="button" class="btn-paste" onclick="colarCampo('acaoLivreTitulo2')">📋</button>
+                        <button type="button" class="btn-clear" onclick="limparCampo('acaoLivreTitulo2')">✖</button>
+                    </div>
+                </div>
+                <div id="wrapAcaoLivre3" style="display:none; background:#fff; padding:6px; border-radius:8px; border:1px dashed #9fa8da; margin-bottom:6px;">
+                    <div class="input-with-paste">
+                        <input type="text" id="acaoLivreCupom3" placeholder="🎟️ Cupom 3" style="font-size: 12px; padding: 8px; background: #fffde7; font-weight: bold; text-transform: uppercase;" oninput="this.value = this.value.toUpperCase()">
+                        <button type="button" class="btn-paste" onclick="colarCampo('acaoLivreCupom3')">📋</button>
+                        <button type="button" class="btn-clear" onclick="limparCampo('acaoLivreCupom3')">✖</button>
+                    </div>
+                    <div class="input-with-paste" style="margin-bottom:0;">
+                        <input type="text" id="acaoLivreTitulo3" placeholder="Regra opcional do Cupom 3 (ex: R$ 20 OFF acima de R$ 119)" style="font-size: 11px; padding: 7px;">
+                        <button type="button" class="btn-paste" onclick="colarCampo('acaoLivreTitulo3')">📋</button>
+                        <button type="button" class="btn-clear" onclick="limparCampo('acaoLivreTitulo3')">✖</button>
+                    </div>
+                </div>
+                <div id="wrapAcaoLivre4" style="display:none; background:#fff; padding:6px; border-radius:8px; border:1px dashed #9fa8da; margin-bottom:6px;">
+                    <div class="input-with-paste">
+                        <input type="text" id="acaoLivreCupom4" placeholder="🎟️ Cupom 4" style="font-size: 12px; padding: 8px; background: #fffde7; font-weight: bold; text-transform: uppercase;" oninput="this.value = this.value.toUpperCase()">
+                        <button type="button" class="btn-paste" onclick="colarCampo('acaoLivreCupom4')">📋</button>
+                        <button type="button" class="btn-clear" onclick="limparCampo('acaoLivreCupom4')">✖</button>
+                    </div>
+                    <div class="input-with-paste" style="margin-bottom:0;">
+                        <input type="text" id="acaoLivreTitulo4" placeholder="Regra opcional do Cupom 4 (ex: R$ 20 OFF acima de R$ 119)" style="font-size: 11px; padding: 7px;">
+                        <button type="button" class="btn-paste" onclick="colarCampo('acaoLivreTitulo4')">📋</button>
+                        <button type="button" class="btn-clear" onclick="limparCampo('acaoLivreTitulo4')">✖</button>
+                    </div>
+                </div>
+                <div id="wrapAcaoLivre5" style="display:none; background:#fff; padding:6px; border-radius:8px; border:1px dashed #9fa8da; margin-bottom:6px;">
+                    <div class="input-with-paste">
+                        <input type="text" id="acaoLivreCupom5" placeholder="🎟️ Cupom 5" style="font-size: 12px; padding: 8px; background: #fffde7; font-weight: bold; text-transform: uppercase;" oninput="this.value = this.value.toUpperCase()">
+                        <button type="button" class="btn-paste" onclick="colarCampo('acaoLivreCupom5')">📋</button>
+                        <button type="button" class="btn-clear" onclick="limparCampo('acaoLivreCupom5')">✖</button>
+                    </div>
+                    <div class="input-with-paste" style="margin-bottom:0;">
+                        <input type="text" id="acaoLivreTitulo5" placeholder="Regra opcional do Cupom 5 (ex: R$ 20 OFF acima de R$ 119)" style="font-size: 11px; padding: 7px;">
+                        <button type="button" class="btn-paste" onclick="colarCampo('acaoLivreTitulo5')">📋</button>
+                        <button type="button" class="btn-clear" onclick="limparCampo('acaoLivreTitulo5')">✖</button>
+                    </div>
+                </div>
+                <button type="button" id="btnAddCupomDisparador" onclick="mostrarProximoCupomDisparador()" style="width:100%; background:#ffffff; color:#283593; border:1px dashed #3949ab; border-radius:8px; padding:6px; font-size:11px; font-weight:bold; cursor:pointer; margin-bottom:6px;">➕ Adicionar outro cupom (até 5)</button>
                 <div class="input-with-paste">
                     <input type="text" id="acaoLivreLink" placeholder="Link da loja" style="font-size: 11px; padding: 8px;">
                     <button type="button" class="btn-paste" onclick="colarCampo('acaoLivreLink')">📋</button>
