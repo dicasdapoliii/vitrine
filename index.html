@@ -1539,53 +1539,81 @@
             const plat = document.getElementById("acaoLivrePlataforma")?.value || "MERCADO LIVRE";
             const cor = obterPaletaLojaArte(plat);
 
-            // Modo especial para Mercado Livre (Cupom 23h): faixa única no rodapé amarelo sem tampar as regras!
+            // Modo especial para Mercado Livre (Cupom 23h): faixa larga e bem visível no rodapé amarelo!
             if (plat === "MERCADO LIVRE 23H") {
-                const bx = 62, by = 392, bw = 676, bh = 46;
+                const bx = 24, by = 384, bw = 752, bh = 60;
                 ctx.save();
-                ctx.shadowColor = "rgba(15, 23, 42, 0.22)";
-                ctx.shadowBlur = 8;
-                ctx.shadowOffsetY = 2;
+                ctx.shadowColor = "rgba(15, 23, 42, 0.28)";
+                ctx.shadowBlur = 10;
+                ctx.shadowOffsetY = 3;
                 ctx.fillStyle = cor.pill;
                 ctx.beginPath();
-                ctx.roundRect(bx, by, bw, bh, 12);
+                ctx.roundRect(bx, by, bw, bh, 14);
                 ctx.fill();
                 ctx.shadowColor = "transparent";
 
-                // Etiqueta amarela à esquerda
+                // Etiqueta amarela maior à esquerda
                 const tagTxt = itensCupons.length > 1 ? "CUPONS" : "CUPOM";
-                const tagW = 92, tagH = bh - 12;
+                const tagW = 108, tagH = bh - 12;
                 ctx.fillStyle = cor.tagBg;
                 ctx.beginPath();
-                ctx.roundRect(bx + 8, by + 6, tagW, tagH, 8);
+                ctx.roundRect(bx + 8, by + 6, tagW, tagH, 10);
                 ctx.fill();
 
                 ctx.textAlign = "center";
                 ctx.textBaseline = "middle";
                 ctx.fillStyle = cor.tagTxt;
-                ctx.font = "900 14px Arial";
+                ctx.font = "900 18px Arial";
                 ctx.fillText(tagTxt, bx + 8 + tagW / 2, by + bh / 2 + 1);
-
-                // Texto principal (código + regra, ou vários códigos)
-                let textoFaixa = "";
-                if (itensCupons.length === 1) {
-                    const it = itensCupons[0];
-                    const regCurta = (it.regra || "").replace(/em compras acima de/gi, "acima de").trim();
-                    textoFaixa = regCurta ? `${it.cod}  •  ${regCurta}` : it.cod;
-                } else {
-                    textoFaixa = itensCupons.map(it => it.cod).join("  •  ");
-                }
 
                 const areaX = bx + tagW + 18;
                 const areaW = bw - tagW - 28;
-                let tam = 22;
-                ctx.font = `900 ${tam}px Arial`;
-                while (tam > 11 && ctx.measureText(textoFaixa).width > areaW) {
-                    tam -= 1;
+
+                if (itensCupons.length === 1 && itensCupons[0].regra) {
+                    const cod = itensCupons[0].cod;
+                    const regCurta = itensCupons[0].regra.replace(/em compras acima de/gi, "acima de").trim();
+                    const sep = "  •  ";
+
+                    let tamCod = 34;
+                    let tamReg = 23;
+                    while (tamCod > 16) {
+                        ctx.font = `900 ${tamCod}px Arial`;
+                        const wCod = ctx.measureText(cod).width;
+                        ctx.font = `700 ${tamReg}px Arial`;
+                        const wReg = ctx.measureText(sep + regCurta).width;
+                        if (wCod + wReg <= areaW) break;
+                        tamCod -= 2;
+                        tamReg = Math.max(12, Math.round(tamCod * 0.68));
+                    }
+
+                    ctx.font = `900 ${tamCod}px Arial`;
+                    const wCod = ctx.measureText(cod).width;
+                    ctx.font = `700 ${tamReg}px Arial`;
+                    const wReg = ctx.measureText(sep + regCurta).width;
+                    const startX = areaX + (areaW - (wCod + wReg)) / 2;
+
+                    ctx.textAlign = "left";
+                    ctx.font = `900 ${tamCod}px Arial`;
+                    ctx.fillStyle = cor.txt;
+                    ctx.fillText(cod, startX, by + bh / 2 + 1);
+
+                    ctx.font = `700 ${tamReg}px Arial`;
+                    ctx.fillStyle = "#FFFFFF";
+                    ctx.fillText(sep + regCurta, startX + wCod, by + bh / 2 + 1);
+                } else {
+                    const textoFaixa = itensCupons.length === 1
+                        ? itensCupons[0].cod
+                        : itensCupons.map(it => it.cod).join("  •  ");
+                    let tam = 36;
                     ctx.font = `900 ${tam}px Arial`;
+                    while (tam > 14 && ctx.measureText(textoFaixa).width > areaW) {
+                        tam -= 1;
+                        ctx.font = `900 ${tam}px Arial`;
+                    }
+                    ctx.textAlign = "center";
+                    ctx.fillStyle = cor.txt;
+                    ctx.fillText(textoFaixa, areaX + areaW / 2, by + bh / 2 + 1);
                 }
-                ctx.fillStyle = cor.txt;
-                ctx.fillText(textoFaixa, areaX + areaW / 2, by + bh / 2 + 1);
                 ctx.restore();
                 return;
             }
