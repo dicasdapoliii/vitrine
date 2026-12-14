@@ -40,6 +40,7 @@
 
         const LINKS_FIXOS_DISPARADOR = {
             "MERCADO LIVRE": "https://www.mercadolivre.com.br/cupons?matt_word=pepo8413118&matt_tool=46346758&forceInApp=true",
+            "MERCADO LIVRE 23H": "https://www.mercadolivre.com.br/cupons?matt_word=pepo8413118&matt_tool=46346758&forceInApp=true",
             "AMAZON": LINK_AMAZON_ATUAL,
             "SHOPEE": "https://s.shopee.com.br/8ANLneMzRi",
             "MAGALU": "https://www.magazinevoce.com.br/magazineofertinhasdapoli/",
@@ -609,6 +610,8 @@
             if (btnAddAba) btnAddAba.style.display = 'block';
             document.getElementById('novoCupomTitulo').value = "";
             document.getElementById('novoCupomRegra').value = "";
+            if (document.getElementById('novoCupomDescRapido')) document.getElementById('novoCupomDescRapido').value = "";
+            if (document.getElementById('novoCupomMinRapido')) document.getElementById('novoCupomMinRapido').value = "";
             if (document.getElementById('novoCupomValidade')) document.getElementById('novoCupomValidade').value = "0";
             aoMudarLojaNovoCupom();
 
@@ -1537,7 +1540,7 @@
             const cor = obterPaletaLojaArte(plat);
 
             // Área exata sem encostar em "LIBERADO!" (cima), "dicasdapoli.com.br" (baixo) nem no carimbo "OFICIAL" (direita)
-            const bx = 94, by = 250, bw = 372, bh = 86;
+            const bx = 94, by = 250, bw = 320, bh = 86;
 
             ctx.save();
             ctx.fillStyle = "#FFFFFF";
@@ -1560,7 +1563,7 @@
                 ctx.shadowColor = "transparent";
 
                 // Etiqueta "CUPOM" à esquerda dentro da pílula
-                const tagW = 84, tagH = pillH - 14;
+                const tagW = 76, tagH = pillH - 14;
                 ctx.fillStyle = cor.tagBg;
                 ctx.beginPath();
                 ctx.roundRect(bx + 8, pillY + 7, tagW, tagH, 8);
@@ -1597,22 +1600,29 @@
                     ctx.fillText(it.regra, bx + bw / 2, pillY + pillH + 19);
                 }
             } else {
-                // 2 a 5 cupons: linhas limpas com selo do código na cor da loja + regra ao lado
+                // 2 a 5 cupons: enquadramento blindado com clipping e ajuste automático de fonte para nunca cortar
                 const qtd = itensCupons.length;
-                const passo = bh / qtd;
-                const rowH = Math.max(14, Math.floor(passo) - 4);
-                const tamCodBase = qtd === 2 ? 15 : (qtd === 3 ? 12 : 10);
-                const tamRegBase = qtd === 2 ? 14 : (qtd === 3 ? 11 : 10);
+                const gapY = qtd <= 3 ? 5 : 3;
+                const rowH = Math.floor((bh - gapY * (qtd - 1)) / qtd);
+                const tamCodBase = qtd === 2 ? 16 : (qtd === 3 ? 13 : (qtd === 4 ? 11 : 10));
+                const tamRegBase = qtd === 2 ? 13 : (qtd === 3 ? 11 : 9);
 
                 itensCupons.forEach((it, idx) => {
-                    const ry = by + idx * passo + 2;
+                    const ry = by + idx * (rowH + gapY);
                     const temRegra = Boolean(it.regra);
 
                     if (temRegra) {
-                        const codW = Math.min(138, Math.max(88, Math.round(bw * 0.36)));
+                        const codW = Math.round(bw * 0.34);
+                        // Fundo suave da linha inteira para dar acabamento de designer
+                        ctx.fillStyle = cor.softBg;
+                        ctx.beginPath();
+                        ctx.roundRect(bx, ry, bw, rowH, 7);
+                        ctx.fill();
+
+                        // Selo do código à esquerda
                         ctx.fillStyle = cor.pill;
                         ctx.beginPath();
-                        ctx.roundRect(bx, ry, codW, rowH, 6);
+                        ctx.roundRect(bx, ry, codW, rowH, 7);
                         ctx.fill();
 
                         let tc = tamCodBase;
@@ -1626,24 +1636,29 @@
                         ctx.fillStyle = cor.txt;
                         ctx.fillText(it.cod, bx + codW / 2, ry + rowH / 2 + 1);
 
-                        const regX = bx + codW + 10;
-                        const regW = bw - codW - 12;
+                        // Regra à direita com garantia de nunca sair da área
+                        const regX = bx + codW + 8;
+                        const regW = bw - codW - 14;
+                        let textoReg = it.regra.replace(/em compras acima de/gi, "acima de");
                         let tr = tamRegBase;
                         ctx.font = `700 ${tr}px Arial`;
-                        while (tr > 8 && ctx.measureText(it.regra).width > regW) {
+                        while (tr > 8 && ctx.measureText(textoReg).width > regW) {
                             tr -= 1;
                             ctx.font = `700 ${tr}px Arial`;
                         }
+                        while (textoReg.length > 6 && ctx.measureText(textoReg).width > regW) {
+                            textoReg = textoReg.slice(0, -2).trim() + "…";
+                        }
                         ctx.textAlign = "left";
                         ctx.fillStyle = cor.sub;
-                        ctx.fillText(it.regra, regX, ry + rowH / 2 + 1);
+                        ctx.fillText(textoReg, regX, ry + rowH / 2 + 1);
                     } else {
                         ctx.fillStyle = cor.pill;
                         ctx.beginPath();
-                        ctx.roundRect(bx, ry, bw, rowH, 6);
+                        ctx.roundRect(bx, ry, bw, rowH, 7);
                         ctx.fill();
 
-                        let tc = tamCodBase + 1;
+                        let tc = tamCodBase + 2;
                         ctx.font = `900 ${tc}px Arial`;
                         while (tc > 9 && ctx.measureText(it.cod).width > bw - 16) {
                             tc -= 1;
@@ -1671,7 +1686,7 @@
             }
             const plat = document.getElementById("acaoLivrePlataforma")?.value || "MERCADO LIVRE";
             const mapa = {
-                "SHOPEE": "shopee_disparador", "AMAZON": "amz_padrao", "MERCADO LIVRE": "meli_padrao",
+                "SHOPEE": "shopee_disparador", "AMAZON": "amz_padrao", "MERCADO LIVRE": "meli_padrao", "MERCADO LIVRE 23H": "meli_amanha",
                 "ALIEXPRESS": "aliexpress_disparador", "TIKTOK SHOP": "tiktok_disparador", "BLACK FRIDAY": "meli_black"
             };
             desenharArteTicketOficialPoli(ctx, mapa[plat] || "magalu_disparador");
@@ -1716,6 +1731,28 @@
             const urlInput = document.getElementById("acaoLivreImgUrl"); if (urlInput) urlInput.value = "";
             const fileIn = document.getElementById("inputFileAcaoLivre"); if (fileIn) fileIn.value = "";
             atualizarPreviaBannerDisparador();
+        }
+
+        function montarRegraCupomPadrao(idDesc, idMin, idDestino, atualizarArte = false) {
+            const rawDesc = (document.getElementById(idDesc)?.value || "").trim();
+            const rawMin = (document.getElementById(idMin)?.value || "").trim().replace(/^R\$\s*/i, "");
+            const elDest = document.getElementById(idDestino);
+            if (!elDest) return;
+
+            let parteDesc = "";
+            if (rawDesc) {
+                if (rawDesc.includes("%")) {
+                    parteDesc = rawDesc.toUpperCase().includes("OFF") ? rawDesc.toUpperCase() : `${rawDesc} OFF`;
+                } else {
+                    const limpo = rawDesc.replace(/^R\$\s*/i, "").replace(/\s*OFF$/i, "").trim();
+                    parteDesc = `R$ ${limpo} OFF`;
+                }
+            }
+
+            let parteMin = rawMin ? `em compras acima de R$ ${rawMin}` : "";
+            let finalTxt = [parteDesc, parteMin].filter(Boolean).join(" ");
+            elDest.value = finalTxt;
+            if (atualizarArte) atualizarPreviaBannerDisparador();
         }
 
         function obterListaCuponsDisparador() {
@@ -2883,6 +2920,7 @@
                 
                 <select id="novoCupomLoja" onchange="aoMudarLojaNovoCupom()" style="font-size: 12px; font-weight: bold; margin-bottom: 6px; border: 1.5px solid #c084fc;">
                     <option value="MERCADO LIVRE">💛 Mercado Livre</option>
+                    <option value="MERCADO LIVRE 23H">⏰ Mercado Livre (Cupom 23h)</option>
                     <option value="AMAZON">📦 Amazon</option>
                     <option value="SHOPEE">🧡 Shopee</option>
                     <option value="MAGALU">💙 Magalu</option>
@@ -2946,10 +2984,15 @@
                     <button type="button" class="btn-clear" onclick="limparCampo('novoCupomTitulo')">✖</button>
                 </div>
 
+                <div style="display:flex; gap:5px; align-items:center; margin-bottom:5px;">
+                    <input type="text" id="novoCupomDescRapido" placeholder="Desc (ex: 40 ou 20%)" style="flex:1; font-size:11px; padding:7px;" oninput="montarRegraCupomPadrao('novoCupomDescRapido','novoCupomMinRapido','novoCupomRegra',false)">
+                    <span style="font-size:10px; font-weight:bold; color:#6b21a8; white-space:nowrap;">acima R$</span>
+                    <input type="text" id="novoCupomMinRapido" placeholder="199" style="width:74px; font-size:11px; padding:7px;" oninput="montarRegraCupomPadrao('novoCupomDescRapido','novoCupomMinRapido','novoCupomRegra',false)">
+                </div>
                 <div class="input-with-paste">
-                    <input type="text" id="novoCupomRegra" placeholder="Regra opcional (ex: Acima de R$ 199)" style="font-size: 12px;">
+                    <input type="text" id="novoCupomRegra" placeholder="Regra pronta (preenche automático acima ou digite)" style="font-size: 12px;">
                     <button type="button" class="btn-paste" onclick="colarCampo('novoCupomRegra')">📋</button>
-                    <button type="button" class="btn-clear" onclick="limparCampo('novoCupomRegra')">✖</button>
+                    <button type="button" class="btn-clear" onclick="limparCampo('novoCupomRegra'); limparCampo('novoCupomDescRapido'); limparCampo('novoCupomMinRapido');">✖</button>
                 </div>
 
                 <div class="input-with-paste">
@@ -3043,10 +3086,15 @@
                     <button type="button" class="btn-paste" onclick="colarCampo('acaoLivreCupom')">📋</button>
                     <button type="button" class="btn-clear" onclick="limparCampo('acaoLivreCupom')">✖</button>
                 </div>
+                <div style="display:flex; gap:5px; align-items:center; margin-bottom:5px;">
+                    <input type="text" id="acaoLivreDesc1" placeholder="Desc (ex: 40 ou 20%)" style="flex:1; font-size:11px; padding:7px;" oninput="montarRegraCupomPadrao('acaoLivreDesc1','acaoLivreMin1','acaoLivreTitulo',true)">
+                    <span style="font-size:10px; font-weight:bold; color:#283593; white-space:nowrap;">acima R$</span>
+                    <input type="text" id="acaoLivreMin1" placeholder="199" style="width:74px; font-size:11px; padding:7px;" oninput="montarRegraCupomPadrao('acaoLivreDesc1','acaoLivreMin1','acaoLivreTitulo',true)">
+                </div>
                 <div class="input-with-paste">
-                    <input type="text" id="acaoLivreTitulo" placeholder="Regra opcional do Cupom 1 (ex: R$ 180 OFF acima de R$ 999)" style="font-size: 12px; padding: 8px;" oninput="atualizarPreviaBannerDisparador();">
+                    <input type="text" id="acaoLivreTitulo" placeholder="Regra pronta do Cupom 1 (auto acima ou digite)" style="font-size: 12px; padding: 8px;" oninput="atualizarPreviaBannerDisparador();">
                     <button type="button" class="btn-paste" onclick="colarCampo('acaoLivreTitulo')">📋</button>
-                    <button type="button" class="btn-clear" onclick="limparCampo('acaoLivreTitulo')">✖</button>
+                    <button type="button" class="btn-clear" onclick="limparCampo('acaoLivreTitulo'); limparCampo('acaoLivreDesc1'); limparCampo('acaoLivreMin1');">✖</button>
                 </div>
                 <div id="wrapAcaoLivre2" style="display:none; background:#fff; padding:6px; border-radius:8px; border:1px dashed #9fa8da; margin-bottom:6px;">
                     <div class="input-with-paste">
@@ -3054,10 +3102,15 @@
                         <button type="button" class="btn-paste" onclick="colarCampo('acaoLivreCupom2')">📋</button>
                         <button type="button" class="btn-clear" onclick="limparCampo('acaoLivreCupom2')">✖</button>
                     </div>
+                    <div style="display:flex; gap:5px; align-items:center; margin-bottom:5px;">
+                        <input type="text" id="acaoLivreDesc2" placeholder="Desc (ex: 40 ou 20%)" style="flex:1; font-size:11px; padding:6px;" oninput="montarRegraCupomPadrao('acaoLivreDesc2','acaoLivreMin2','acaoLivreTitulo2',true)">
+                        <span style="font-size:10px; font-weight:bold; color:#283593; white-space:nowrap;">acima R$</span>
+                        <input type="text" id="acaoLivreMin2" placeholder="199" style="width:70px; font-size:11px; padding:6px;" oninput="montarRegraCupomPadrao('acaoLivreDesc2','acaoLivreMin2','acaoLivreTitulo2',true)">
+                    </div>
                     <div class="input-with-paste" style="margin-bottom:0;">
-                        <input type="text" id="acaoLivreTitulo2" placeholder="Regra opcional do Cupom 2 (ex: R$ 20 OFF acima de R$ 119)" style="font-size: 11px; padding: 7px;" oninput="atualizarPreviaBannerDisparador();">
+                        <input type="text" id="acaoLivreTitulo2" placeholder="Regra pronta do Cupom 2" style="font-size: 11px; padding: 7px;" oninput="atualizarPreviaBannerDisparador();">
                         <button type="button" class="btn-paste" onclick="colarCampo('acaoLivreTitulo2')">📋</button>
-                        <button type="button" class="btn-clear" onclick="limparCampo('acaoLivreTitulo2')">✖</button>
+                        <button type="button" class="btn-clear" onclick="limparCampo('acaoLivreTitulo2'); limparCampo('acaoLivreDesc2'); limparCampo('acaoLivreMin2');">✖</button>
                     </div>
                 </div>
                 <div id="wrapAcaoLivre3" style="display:none; background:#fff; padding:6px; border-radius:8px; border:1px dashed #9fa8da; margin-bottom:6px;">
@@ -3066,10 +3119,15 @@
                         <button type="button" class="btn-paste" onclick="colarCampo('acaoLivreCupom3')">📋</button>
                         <button type="button" class="btn-clear" onclick="limparCampo('acaoLivreCupom3')">✖</button>
                     </div>
+                    <div style="display:flex; gap:5px; align-items:center; margin-bottom:5px;">
+                        <input type="text" id="acaoLivreDesc3" placeholder="Desc (ex: 40 ou 20%)" style="flex:1; font-size:11px; padding:6px;" oninput="montarRegraCupomPadrao('acaoLivreDesc3','acaoLivreMin3','acaoLivreTitulo3',true)">
+                        <span style="font-size:10px; font-weight:bold; color:#283593; white-space:nowrap;">acima R$</span>
+                        <input type="text" id="acaoLivreMin3" placeholder="199" style="width:70px; font-size:11px; padding:6px;" oninput="montarRegraCupomPadrao('acaoLivreDesc3','acaoLivreMin3','acaoLivreTitulo3',true)">
+                    </div>
                     <div class="input-with-paste" style="margin-bottom:0;">
-                        <input type="text" id="acaoLivreTitulo3" placeholder="Regra opcional do Cupom 3 (ex: R$ 20 OFF acima de R$ 119)" style="font-size: 11px; padding: 7px;" oninput="atualizarPreviaBannerDisparador();">
+                        <input type="text" id="acaoLivreTitulo3" placeholder="Regra pronta do Cupom 3" style="font-size: 11px; padding: 7px;" oninput="atualizarPreviaBannerDisparador();">
                         <button type="button" class="btn-paste" onclick="colarCampo('acaoLivreTitulo3')">📋</button>
-                        <button type="button" class="btn-clear" onclick="limparCampo('acaoLivreTitulo3')">✖</button>
+                        <button type="button" class="btn-clear" onclick="limparCampo('acaoLivreTitulo3'); limparCampo('acaoLivreDesc3'); limparCampo('acaoLivreMin3');">✖</button>
                     </div>
                 </div>
                 <div id="wrapAcaoLivre4" style="display:none; background:#fff; padding:6px; border-radius:8px; border:1px dashed #9fa8da; margin-bottom:6px;">
@@ -3078,10 +3136,15 @@
                         <button type="button" class="btn-paste" onclick="colarCampo('acaoLivreCupom4')">📋</button>
                         <button type="button" class="btn-clear" onclick="limparCampo('acaoLivreCupom4')">✖</button>
                     </div>
+                    <div style="display:flex; gap:5px; align-items:center; margin-bottom:5px;">
+                        <input type="text" id="acaoLivreDesc4" placeholder="Desc (ex: 40 ou 20%)" style="flex:1; font-size:11px; padding:6px;" oninput="montarRegraCupomPadrao('acaoLivreDesc4','acaoLivreMin4','acaoLivreTitulo4',true)">
+                        <span style="font-size:10px; font-weight:bold; color:#283593; white-space:nowrap;">acima R$</span>
+                        <input type="text" id="acaoLivreMin4" placeholder="199" style="width:70px; font-size:11px; padding:6px;" oninput="montarRegraCupomPadrao('acaoLivreDesc4','acaoLivreMin4','acaoLivreTitulo4',true)">
+                    </div>
                     <div class="input-with-paste" style="margin-bottom:0;">
-                        <input type="text" id="acaoLivreTitulo4" placeholder="Regra opcional do Cupom 4 (ex: R$ 20 OFF acima de R$ 119)" style="font-size: 11px; padding: 7px;" oninput="atualizarPreviaBannerDisparador();">
+                        <input type="text" id="acaoLivreTitulo4" placeholder="Regra pronta do Cupom 4" style="font-size: 11px; padding: 7px;" oninput="atualizarPreviaBannerDisparador();">
                         <button type="button" class="btn-paste" onclick="colarCampo('acaoLivreTitulo4')">📋</button>
-                        <button type="button" class="btn-clear" onclick="limparCampo('acaoLivreTitulo4')">✖</button>
+                        <button type="button" class="btn-clear" onclick="limparCampo('acaoLivreTitulo4'); limparCampo('acaoLivreDesc4'); limparCampo('acaoLivreMin4');">✖</button>
                     </div>
                 </div>
                 <div id="wrapAcaoLivre5" style="display:none; background:#fff; padding:6px; border-radius:8px; border:1px dashed #9fa8da; margin-bottom:6px;">
@@ -3090,10 +3153,15 @@
                         <button type="button" class="btn-paste" onclick="colarCampo('acaoLivreCupom5')">📋</button>
                         <button type="button" class="btn-clear" onclick="limparCampo('acaoLivreCupom5')">✖</button>
                     </div>
+                    <div style="display:flex; gap:5px; align-items:center; margin-bottom:5px;">
+                        <input type="text" id="acaoLivreDesc5" placeholder="Desc (ex: 40 ou 20%)" style="flex:1; font-size:11px; padding:6px;" oninput="montarRegraCupomPadrao('acaoLivreDesc5','acaoLivreMin5','acaoLivreTitulo5',true)">
+                        <span style="font-size:10px; font-weight:bold; color:#283593; white-space:nowrap;">acima R$</span>
+                        <input type="text" id="acaoLivreMin5" placeholder="199" style="width:70px; font-size:11px; padding:6px;" oninput="montarRegraCupomPadrao('acaoLivreDesc5','acaoLivreMin5','acaoLivreTitulo5',true)">
+                    </div>
                     <div class="input-with-paste" style="margin-bottom:0;">
-                        <input type="text" id="acaoLivreTitulo5" placeholder="Regra opcional do Cupom 5 (ex: R$ 20 OFF acima de R$ 119)" style="font-size: 11px; padding: 7px;" oninput="atualizarPreviaBannerDisparador();">
+                        <input type="text" id="acaoLivreTitulo5" placeholder="Regra pronta do Cupom 5" style="font-size: 11px; padding: 7px;" oninput="atualizarPreviaBannerDisparador();">
                         <button type="button" class="btn-paste" onclick="colarCampo('acaoLivreTitulo5')">📋</button>
-                        <button type="button" class="btn-clear" onclick="limparCampo('acaoLivreTitulo5')">✖</button>
+                        <button type="button" class="btn-clear" onclick="limparCampo('acaoLivreTitulo5'); limparCampo('acaoLivreDesc5'); limparCampo('acaoLivreMin5');">✖</button>
                     </div>
                 </div>
                 <button type="button" id="btnAddCupomDisparador" onclick="mostrarProximoCupomDisparador()" style="width:100%; background:#ffffff; color:#283593; border:1px dashed #3949ab; border-radius:8px; padding:6px; font-size:11px; font-weight:bold; cursor:pointer; margin-bottom:6px;">➕ Adicionar outro cupom (até 5)</button>
