@@ -1539,6 +1539,57 @@
             const plat = document.getElementById("acaoLivrePlataforma")?.value || "MERCADO LIVRE";
             const cor = obterPaletaLojaArte(plat);
 
+            // Modo especial para Mercado Livre (Cupom 23h): faixa única no rodapé amarelo sem tampar as regras!
+            if (plat === "MERCADO LIVRE 23H") {
+                const bx = 62, by = 392, bw = 676, bh = 46;
+                ctx.save();
+                ctx.shadowColor = "rgba(15, 23, 42, 0.22)";
+                ctx.shadowBlur = 8;
+                ctx.shadowOffsetY = 2;
+                ctx.fillStyle = cor.pill;
+                ctx.beginPath();
+                ctx.roundRect(bx, by, bw, bh, 12);
+                ctx.fill();
+                ctx.shadowColor = "transparent";
+
+                // Etiqueta amarela à esquerda
+                const tagTxt = itensCupons.length > 1 ? "CUPONS" : "CUPOM";
+                const tagW = 92, tagH = bh - 12;
+                ctx.fillStyle = cor.tagBg;
+                ctx.beginPath();
+                ctx.roundRect(bx + 8, by + 6, tagW, tagH, 8);
+                ctx.fill();
+
+                ctx.textAlign = "center";
+                ctx.textBaseline = "middle";
+                ctx.fillStyle = cor.tagTxt;
+                ctx.font = "900 14px Arial";
+                ctx.fillText(tagTxt, bx + 8 + tagW / 2, by + bh / 2 + 1);
+
+                // Texto principal (código + regra, ou vários códigos)
+                let textoFaixa = "";
+                if (itensCupons.length === 1) {
+                    const it = itensCupons[0];
+                    const regCurta = (it.regra || "").replace(/em compras acima de/gi, "acima de").trim();
+                    textoFaixa = regCurta ? `${it.cod}  •  ${regCurta}` : it.cod;
+                } else {
+                    textoFaixa = itensCupons.map(it => it.cod).join("  •  ");
+                }
+
+                const areaX = bx + tagW + 18;
+                const areaW = bw - tagW - 28;
+                let tam = 22;
+                ctx.font = `900 ${tam}px Arial`;
+                while (tam > 11 && ctx.measureText(textoFaixa).width > areaW) {
+                    tam -= 1;
+                    ctx.font = `900 ${tam}px Arial`;
+                }
+                ctx.fillStyle = cor.txt;
+                ctx.fillText(textoFaixa, areaX + areaW / 2, by + bh / 2 + 1);
+                ctx.restore();
+                return;
+            }
+
             // Área exata sem encostar em "LIBERADO!" (cima), "dicasdapoli.com.br" (baixo) nem no carimbo "OFICIAL" (direita)
             const bx = 94, by = 250, bw = 320, bh = 86;
 
