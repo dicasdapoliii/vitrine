@@ -1539,12 +1539,12 @@
             const plat = document.getElementById("acaoLivrePlataforma")?.value || "MERCADO LIVRE";
             const cor = obterPaletaLojaArte(plat);
 
-            // Modo especial para Mercado Livre (Cupom 23h): faixa larga e bem visível no rodapé amarelo!
+            // Modo especial para Mercado Livre (Cupom 23h): alinhado exatamente com a largura da parte branca do cupom (x=58, w=684)!
             if (plat === "MERCADO LIVRE 23H") {
-                const bx = 24, by = 384, bw = 752, bh = 60;
+                const bx = 58, by = 386, bw = 684, bh = 56;
                 ctx.save();
-                ctx.shadowColor = "rgba(15, 23, 42, 0.28)";
-                ctx.shadowBlur = 10;
+                ctx.shadowColor = "rgba(15, 23, 42, 0.25)";
+                ctx.shadowBlur = 9;
                 ctx.shadowOffsetY = 3;
                 ctx.fillStyle = cor.pill;
                 ctx.beginPath();
@@ -1552,9 +1552,9 @@
                 ctx.fill();
                 ctx.shadowColor = "transparent";
 
-                // Etiqueta amarela maior à esquerda
+                // Etiqueta amarela à esquerda alinhada com a margem do cupom
                 const tagTxt = itensCupons.length > 1 ? "CUPONS" : "CUPOM";
-                const tagW = 108, tagH = bh - 12;
+                const tagW = 104, tagH = bh - 12;
                 ctx.fillStyle = cor.tagBg;
                 ctx.beginPath();
                 ctx.roundRect(bx + 8, by + 6, tagW, tagH, 10);
@@ -1563,7 +1563,7 @@
                 ctx.textAlign = "center";
                 ctx.textBaseline = "middle";
                 ctx.fillStyle = cor.tagTxt;
-                ctx.font = "900 18px Arial";
+                ctx.font = "900 17px Arial";
                 ctx.fillText(tagTxt, bx + 8 + tagW / 2, by + bh / 2 + 1);
 
                 const areaX = bx + tagW + 18;
@@ -1574,16 +1574,16 @@
                     const regCurta = itensCupons[0].regra.replace(/em compras acima de/gi, "acima de").trim();
                     const sep = "  •  ";
 
-                    let tamCod = 34;
-                    let tamReg = 23;
-                    while (tamCod > 16) {
+                    let tamCod = 32;
+                    let tamReg = 21;
+                    while (tamCod > 15) {
                         ctx.font = `900 ${tamCod}px Arial`;
                         const wCod = ctx.measureText(cod).width;
                         ctx.font = `700 ${tamReg}px Arial`;
                         const wReg = ctx.measureText(sep + regCurta).width;
                         if (wCod + wReg <= areaW) break;
                         tamCod -= 2;
-                        tamReg = Math.max(12, Math.round(tamCod * 0.68));
+                        tamReg = Math.max(12, Math.round(tamCod * 0.66));
                     }
 
                     ctx.font = `900 ${tamCod}px Arial`;
@@ -1604,7 +1604,7 @@
                     const textoFaixa = itensCupons.length === 1
                         ? itensCupons[0].cod
                         : itensCupons.map(it => it.cod).join("  •  ");
-                    let tam = 36;
+                    let tam = 34;
                     ctx.font = `900 ${tam}px Arial`;
                     while (tam > 14 && ctx.measureText(textoFaixa).width > areaW) {
                         tam -= 1;
