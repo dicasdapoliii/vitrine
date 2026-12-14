@@ -1522,71 +1522,138 @@
             carregarImagemSalvaDisparador(plat);
         }
 
+        function obterPaletaLojaArte(plat) {
+            const p = (plat || "").toUpperCase();
+            if (p.includes("SHOPEE")) return { pill: "#EE4D2D", txt: "#FFFFFF", tagBg: "#C93618", tagTxt: "#FFE8E0", sub: "#1E293B", softBg: "#FFF5F2", border: "#FDBA74" };
+            if (p.includes("AMAZON")) return { pill: "#131A22", txt: "#FF9900", tagBg: "#FF9900", tagTxt: "#131A22", sub: "#1E293B", softBg: "#FFFBEB", border: "#FCD34D" };
+            if (p.includes("MAGALU")) return { pill: "#0086FF", txt: "#FFFFFF", tagBg: "#005EC4", tagTxt: "#E0F2FE", sub: "#1E293B", softBg: "#F0F9FF", border: "#7DD3FC" };
+            if (p.includes("BLACK")) return { pill: "#111827", txt: "#FACC15", tagBg: "#FACC15", tagTxt: "#111827", sub: "#111827", softBg: "#FEFCE8", border: "#FDE047" };
+            return { pill: "#1D2B7A", txt: "#FFE600", tagBg: "#FFE600", tagTxt: "#1D2B7A", sub: "#1E293B", softBg: "#F8FAFC", border: "#CBD5E1" };
+        }
+
         function desenharCaixaCupomNaArteDisparador(ctx, itensCupons) {
             if (!itensCupons || itensCupons.length === 0) return;
-            const bx = 92, by = 248, bw = 416, bh = 96;
+            const plat = document.getElementById("acaoLivrePlataforma")?.value || "MERCADO LIVRE";
+            const cor = obterPaletaLojaArte(plat);
 
-            // Cobre a área de "Descontos verificados..." + "Corre antes que acabe!" com branco limpo
+            // Área exata sem encostar em "LIBERADO!" (cima), "dicasdapoli.com.br" (baixo) nem no carimbo "OFICIAL" (direita)
+            const bx = 94, by = 250, bw = 372, bh = 86;
+
             ctx.save();
             ctx.fillStyle = "#FFFFFF";
-            ctx.fillRect(bx - 4, by - 4, bw + 8, bh + 8);
-
-            // Caixinha tracejada amarela de cupom (Opção 1)
-            ctx.fillStyle = "#FFF8E1";
-            ctx.beginPath();
-            ctx.roundRect(bx, by, bw, bh, 12);
-            ctx.fill();
-
-            ctx.strokeStyle = "#F59E0B";
-            ctx.lineWidth = 3;
-            ctx.setLineDash([7, 5]);
-            ctx.beginPath();
-            ctx.roundRect(bx, by, bw, bh, 12);
-            ctx.stroke();
-            ctx.setLineDash([]);
-
-            ctx.textAlign = "center";
-            ctx.textBaseline = "middle";
+            ctx.fillRect(bx - 4, by - 2, bw + 8, bh + 4);
 
             if (itensCupons.length === 1) {
                 const it = itensCupons[0];
                 const temRegra = Boolean(it.regra);
-                const txtCod = `🎟️ ${it.cod}`;
-                let tamCod = temRegra ? 30 : 34;
+                const pillH = temRegra ? 50 : 58;
+                const pillY = temRegra ? (by + 4) : (by + Math.round((bh - pillH) / 2));
+
+                // Pílula sólida profissional na cor da loja (sem emoji!)
+                ctx.shadowColor = "rgba(15, 23, 42, 0.16)";
+                ctx.shadowBlur = 8;
+                ctx.shadowOffsetY = 3;
+                ctx.fillStyle = cor.pill;
+                ctx.beginPath();
+                ctx.roundRect(bx, pillY, bw, pillH, 12);
+                ctx.fill();
+                ctx.shadowColor = "transparent";
+
+                // Etiqueta "CUPOM" à esquerda dentro da pílula
+                const tagW = 84, tagH = pillH - 14;
+                ctx.fillStyle = cor.tagBg;
+                ctx.beginPath();
+                ctx.roundRect(bx + 8, pillY + 7, tagW, tagH, 8);
+                ctx.fill();
+
+                ctx.textAlign = "center";
+                ctx.textBaseline = "middle";
+                ctx.fillStyle = cor.tagTxt;
+                ctx.font = "900 13px Arial";
+                ctx.fillText("CUPOM", bx + 8 + tagW / 2, pillY + pillH / 2 + 1);
+
+                // Código do cupom em destaque à direita da etiqueta
+                const areaCodX = bx + tagW + 18;
+                const areaCodW = bw - tagW - 28;
+                let tamCod = temRegra ? 27 : 30;
                 ctx.font = `900 ${tamCod}px Arial`;
-                while (tamCod > 16 && ctx.measureText(txtCod).width > bw - 24) {
+                while (tamCod > 14 && ctx.measureText(it.cod).width > areaCodW) {
                     tamCod -= 2;
                     ctx.font = `900 ${tamCod}px Arial`;
                 }
-                ctx.fillStyle = "#111827";
-                ctx.fillText(txtCod, bx + bw / 2, temRegra ? (by + 34) : (by + bh / 2));
+                ctx.fillStyle = cor.txt;
+                ctx.fillText(it.cod, areaCodX + areaCodW / 2, pillY + pillH / 2 + 1);
 
+                // Regra limpa e elegante abaixo da pílula (alinhada à esquerda como o restante da arte)
                 if (temRegra) {
                     let tamReg = 16;
                     ctx.font = `700 ${tamReg}px Arial`;
-                    while (tamReg > 11 && ctx.measureText(it.regra).width > bw - 24) {
+                    while (tamReg > 11 && ctx.measureText(it.regra).width > bw - 8) {
                         tamReg -= 1;
                         ctx.font = `700 ${tamReg}px Arial`;
                     }
-                    ctx.fillStyle = "#92400E";
-                    ctx.fillText(it.regra, bx + bw / 2, by + 70);
+                    ctx.textAlign = "center";
+                    ctx.fillStyle = cor.sub;
+                    ctx.fillText(it.regra, bx + bw / 2, pillY + pillH + 19);
                 }
             } else {
-                // 2 a 5 cupons listados um embaixo do outro dentro da caixinha
+                // 2 a 5 cupons: linhas limpas com selo do código na cor da loja + regra ao lado
                 const qtd = itensCupons.length;
-                const linhas = itensCupons.map(it => it.regra ? `${it.cod} • ${it.regra}` : `🎟️ ${it.cod}`);
-                const passo = (bh - 14) / qtd;
-                const tamBase = qtd === 2 ? 20 : (qtd === 3 ? 16 : (qtd === 4 ? 14 : 12));
+                const passo = bh / qtd;
+                const rowH = Math.max(14, Math.floor(passo) - 4);
+                const tamCodBase = qtd === 2 ? 15 : (qtd === 3 ? 12 : 10);
+                const tamRegBase = qtd === 2 ? 14 : (qtd === 3 ? 11 : 10);
 
-                linhas.forEach((linha, idx) => {
-                    let tam = tamBase;
-                    ctx.font = `900 ${tam}px Arial`;
-                    while (tam > 10 && ctx.measureText(linha).width > bw - 20) {
-                        tam -= 1;
-                        ctx.font = `900 ${tam}px Arial`;
+                itensCupons.forEach((it, idx) => {
+                    const ry = by + idx * passo + 2;
+                    const temRegra = Boolean(it.regra);
+
+                    if (temRegra) {
+                        const codW = Math.min(138, Math.max(88, Math.round(bw * 0.36)));
+                        ctx.fillStyle = cor.pill;
+                        ctx.beginPath();
+                        ctx.roundRect(bx, ry, codW, rowH, 6);
+                        ctx.fill();
+
+                        let tc = tamCodBase;
+                        ctx.font = `900 ${tc}px Arial`;
+                        while (tc > 8 && ctx.measureText(it.cod).width > codW - 10) {
+                            tc -= 1;
+                            ctx.font = `900 ${tc}px Arial`;
+                        }
+                        ctx.textAlign = "center";
+                        ctx.textBaseline = "middle";
+                        ctx.fillStyle = cor.txt;
+                        ctx.fillText(it.cod, bx + codW / 2, ry + rowH / 2 + 1);
+
+                        const regX = bx + codW + 10;
+                        const regW = bw - codW - 12;
+                        let tr = tamRegBase;
+                        ctx.font = `700 ${tr}px Arial`;
+                        while (tr > 8 && ctx.measureText(it.regra).width > regW) {
+                            tr -= 1;
+                            ctx.font = `700 ${tr}px Arial`;
+                        }
+                        ctx.textAlign = "left";
+                        ctx.fillStyle = cor.sub;
+                        ctx.fillText(it.regra, regX, ry + rowH / 2 + 1);
+                    } else {
+                        ctx.fillStyle = cor.pill;
+                        ctx.beginPath();
+                        ctx.roundRect(bx, ry, bw, rowH, 6);
+                        ctx.fill();
+
+                        let tc = tamCodBase + 1;
+                        ctx.font = `900 ${tc}px Arial`;
+                        while (tc > 9 && ctx.measureText(it.cod).width > bw - 16) {
+                            tc -= 1;
+                            ctx.font = `900 ${tc}px Arial`;
+                        }
+                        ctx.textAlign = "center";
+                        ctx.textBaseline = "middle";
+                        ctx.fillStyle = cor.txt;
+                        ctx.fillText(it.cod, bx + bw / 2, ry + rowH / 2 + 1);
                     }
-                    ctx.fillStyle = "#111827";
-                    ctx.fillText(linha, bx + bw / 2, by + 7 + passo * idx + passo / 2);
                 });
             }
             ctx.restore();
