@@ -8,7 +8,7 @@
     <!-- Metadados de Pré-visualização (Open Graph) -->
     <meta property="og:title" id="ogTitle" content="Dicas da Poliii - Seleção Especial de Ofertas">
     <meta property="og:description" id="ogDesc" content="Confira os melhores achados, promoções e cupons recomendados para você!">
-    <meta property="og:image" id="ogImage" content="https://vitrine-sage-two.vercel.app/logo.jpeg">
+    <meta property="og:image" id="ogImage" content="https://dicasdapoli.com.br/logo.jpeg?v=2">
     <meta property="og:url" id="ogUrl" content="https://vitrine-sage-two.vercel.app/">
     <meta property="og:type" content="website">
 
@@ -1980,9 +1980,8 @@
         }
 
         window.copiarApenasLinkProduto = function(idProduto) {
-            let urlBase = window.location.origin + window.location.pathname;
-            let linkLimpo = `${urlBase}?produto=${idProduto}`;
-            navigator.clipboard.writeText(linkLimpo).then(() => alert("✅ Apenas o link copiado:\n" + linkLimpo));
+            let linkLimpo = `${ROBO_API_URL}/v/${idProduto}`;
+            navigator.clipboard.writeText(linkLimpo).then(() => alert("✅ Link com prévia da foto copiado:\n" + linkLimpo));
         }
 
         window.copiarLinkFiltroAtual = function() {
@@ -1990,7 +1989,7 @@
             const urlBase = window.location.origin + window.location.pathname;
 
             if (cat !== 'todos' && cat !== 'relampago' && listaAtualFiltrada.length > 0) {
-                const linkLista = `${urlBase}?lista=${listaAtualFiltrada.map(p => p.id).join(',')}`;
+                const linkLista = `${ROBO_API_URL}/l/${listaAtualFiltrada.slice(0, 12).map(p => p.id).join(',')}`;
                 navigator.clipboard.writeText(linkLista).then(() => {
                     alert(`✅ Link da seleção "${cat}" (${listaAtualFiltrada.length} ofertas) copiado!`);
                 });
@@ -2216,8 +2215,7 @@
 
         window.gerarLinkSacolaSelecionada = function() {
             if (produtosSelecionadosSacola.length === 0) return alert("Nenhum produto selecionado!");
-            let urlBase = window.location.origin + window.location.pathname;
-            let linkLista = `${urlBase}?lista=${produtosSelecionadosSacola.join(',')}`;
+            let linkLista = `${ROBO_API_URL}/l/${produtosSelecionadosSacola.join(',')}`;
             let msg = `Olá, confira a lista dos produtos com os melhores preços.\n\nVeja os produtos na lista abaixo:\n${linkLista}`;
             navigator.clipboard.writeText(msg).then(() => {
                 alert("✅ Link da sacola copiado! Sacola limpa automaticamente.");
@@ -2230,8 +2228,7 @@
             if (cat === 'todos' || cat === 'relampago') return alert("Selecione uma categoria específica.");
             let prods = produtos.filter(p => p.cat === cat);
             if (prods.length === 0) return alert(`Não há produtos na categoria "${cat}".`);
-            let urlBase = window.location.origin + window.location.pathname;
-            let linkCat = `${urlBase}?lista=${prods.map(p => p.id).join(',')}`;
+            let linkCat = `${ROBO_API_URL}/l/${prods.slice(0, 12).map(p => p.id).join(',')}`;
             let msg = `✨ Confira os melhores produtos da categoria *${cat}*:\n\nSeparei para você:\n\nVeja os produtos na lista abaixo:\n${linkCat}`;
             navigator.clipboard.writeText(msg).then(() => alert(`✅ Link da categoria "${cat}" copiado!`));
         }
